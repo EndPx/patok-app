@@ -39,12 +39,10 @@ function changeTone(value: number | null): string {
 export function CryptoDetail({
   asset,
   maxRangeSupported,
-  solTradeEnabled,
   onClose,
 }: {
   asset: CryptoMarketAsset;
   maxRangeSupported: boolean;
-  solTradeEnabled: boolean;
   onClose: () => void;
 }) {
   const [showUnavailable, setShowUnavailable] = useState(false);
@@ -104,7 +102,7 @@ export function CryptoDetail({
           <div className={layout.actions}>
             {(["buy", "sell"] as const).map((side) => {
               const label = side === "buy" ? "Buy" : "Sell";
-              return asset.id === "solana" && solTradeEnabled
+              return asset.id === "solana"
                 ? <Link key={side} className="btn btn-sm" href={`/apps/trade?side=${side}&asset=sol`}>{label}</Link>
                 : <button key={side} className="btn btn-sm" type="button" onClick={() => setShowUnavailable(true)}>{label}</button>;
             })}
