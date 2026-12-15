@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+const base = new URL(process.argv[2] ?? "http://localhost:3000");
+
+async function json(path, options) {
+  const res = await fetch(new URL(path, base), { ...options, signal: AbortSignal.timeout(75_000) });
+  return { status: res.status, data: await res.json() };
+}
+
+for (const path of ["/", "/apps", "/apps?tab=review", "/apps?tab=receipts"]) {
+  const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30_000) });
+  assert.equal(response.status, 200, path);
+  assert.match(await response.text(), /PATOK/, path);
+}
+const health = await json("/api/health");
+assert.equal(health.data.service, "patok");
+const market = await json("/api/market?asset=SOL&range=7d");
+assert.equal(market.status, 200);
+assert.equal(market.data.assets.length, 3);
+const prices = market.data.assets.filter(({ priceUsd }) => priceUsd !== null);
+console.log("Market", { prices: prices.map(({ symbol, priceUsd }) => [symbol, priceUsd]),
+  chartPoints: market.data.chart.points.length, pools: market.data.trending.pools.length,
+  degraded: market.data.degraded, warnings: market.data.warnings });
+
+const client = new Client({ name: "patok-smoke", version: "1.0.0" });
+try {
+  await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base)));
+  const { tools } = await client.listTools();
+  const names = tools.map(({ name }) => name);
+  for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
+    assert.ok(names.includes(name), name);
+  }
+  const home = await client.callTool({ name: "patok_home", arguments: {} });
+  assert.ok(!home.isError && home.structuredContent?.receipts);
+  const view = await client.callTool({ name: "market_view", arguments: { chartAsset: "SOL", range: "7d" } });
+  assert.ok(!view.isError, JSON.stringify(view.content));
+  assert.equal(new URL(view.structuredContent.viewUrl).pathname, "/apps");
+  console.log("MCP", { tools: names, chartPoints: view.structuredContent.chart.points.length,
+    viewUrl: view.structuredContent.viewUrl, degraded: view.structuredContent.degraded });
+  const quote = await client.callTool({ name: "prepare_swap", arguments: { amountSol: "0.1", minOutUsdc: "5.45" } });
+  if (quote.isError) {
+    console.log("Jupiter unavailable", quote.content);
+  } else {
+    const { review } = quote.structuredContent;
+    assert.match(review.latest.quote.otherAmountThresholdAtomic, /^\d+$/);
+    assert.equal(review.policy.minOutAtomic, "5450000");
+    console.log("Jupiter", { revision: review.latest.revision, status: review.latest.decision.status,
+      minOutAtomic: review.latest.quote.otherAmountThresholdAtomic });
+  }
+  if (process.env.SMOKE_REQUIRE_LIVE === "1") {
+    assert.ok(prices.length > 0 && !market.data.price.stale && market.data.chart.points.length > 0 &&
+      !market.data.chart.stale && !view.structuredContent.chart.stale && !quote.isError, "Live price, chart or quote evidence missing");
+  }
+} finally {
+  await client.close();
+}

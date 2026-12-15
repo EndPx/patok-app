@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+dist/
+coverage/
+.vercel/
+*.pem
+*.key
+*.keypair.json
+*.wallet.json
+
+# local runtime cache
+.patok-cache/
+next-env.d.ts
+*.tsbuildinfo

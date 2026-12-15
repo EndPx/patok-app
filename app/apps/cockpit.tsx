@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { MarketView, type CreateReviewValues } from "@/components/MarketView";
+import { ReviewView } from "@/components/ReviewView";
+import { ReceiptEmpty } from "@/components/ReceiptEmpty";
+import { ASSETS, type AssetSymbol } from "@/lib/domain/assets";
+import { parseDecimalToAtomic } from "@/lib/domain/atomic";
+import type { RangeKey } from "@/lib/domain/schemas";
+import type { MarketSnapshot } from "@/lib/server/market-service";
+import type { ReviewDto } from "@/lib/server/review-service";
+import type { buildReviewOpenUiProgram } from "@/lib/openui/program";
+
+type Tab = "market" | "review" | "receipts";
+const menus: Array<{ tab: Tab; label: string; icon: string }> = [
+  { tab: "market", label: "Market", icon: "↗" },
+  { tab: "review", label: "Review Quote", icon: "⇄" },
+  { tab: "receipts", label: "Receipts", icon: "▤" },
+];
+
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message ?? "Request failed.");
+  return data as T;
+}
+
+export function Cockpit({ initialAsset, initialRange, initialReview, initialTab }: {
+  initialAsset: AssetSymbol;
+  initialRange: RangeKey;
+  initialReview?: string;
+  initialTab: Tab;
+}) {
+  const [tab, setTab] = useState<Tab>(initialReview ? "review" : initialTab);
+  const [asset, setAsset] = useState(initialAsset);
+  const [range, setRange] = useState(initialRange);
+  const [retry, setRetry] = useState(0);
+  const [market, setMarket] = useState<MarketSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [marketError, setMarketError] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewDto | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"create" | "refresh" | "update" | null>(null);
+  const [now, setNow] = useState(0);
+  const [layout, setLayout] = useState<string | null>(null);
+  const [layoutError, setLayoutError] = useState<string | null>(null);
+  const [layoutLoading, setLayoutLoading] = useState(false);
+
+  useEffect(() => {
+    if (tab !== "market") return;
+    const controller = new AbortController();
+    setLoading(true);
+    setMarketError(null);
+    request<MarketSnapshot>(`/api/market?asset=${asset}&range=${range}`, { signal: controller.signal })
+      .then(setMarket)
+      .catch((error: Error) => { if (!controller.signal.aborted) setMarketError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [asset, range, retry, tab]);
+
+  useEffect(() => {
+    if (!initialReview) return;
+    const controller = new AbortController();
+    request<ReviewDto>(`/api/reviews/${encodeURIComponent(initialReview)}`, { signal: controller.signal })
+      .then(setReview)
+      .catch((error: Error) => { if (!controller.signal.aborted) setReviewError(error.message); });
+    return () => controller.abort();
+  }, [initialReview]);
+
+  useEffect(() => {
+    if (!review) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [review]);
+
+  useEffect(() => {
+    if (!review) return;
+    const controller = new AbortController();
+    setLayout(null);
+    setLayoutError(null);
+    setLayoutLoading(true);
+    request<ReturnType<typeof buildReviewOpenUiProgram>>(`/api/views/${review.id}/layout`, { signal: controller.signal })
+      .then((data) => setLayout(data.program))
+      .catch((error: Error) => { if (!controller.signal.aborted) setLayoutError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLayoutLoading(false); });
+    return () => controller.abort();
+  }, [review]);
+
+  async function submit(mode: "create" | "refresh" | "update", body?: object) {
+    setBusy(mode);
+    setReviewError(null);
+    try {
+      const base = mode === "create" ? "/api/reviews" : `/api/reviews/${review?.id}`;
+      const next = await request<ReviewDto>(mode === "refresh" ? `${base}/quotes` : base, {
+        method: mode === "update" ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      });
+      setReview(next);
+      setTab("review");
+      return null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Quote request failed.";
+      setReviewError(message);
+      return message;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function create(values: Pick<CreateReviewValues, "amountAtomic" | "minOutAtomic">) {
+    return submit("create", { ...values, inputMint: ASSETS.SOL.mint, outputMint: ASSETS.USDC.mint });
+  }
+
+  async function createFromForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    try {
+      await create({
+        amountAtomic: parseDecimalToAtomic(String(data.get("amount")), ASSETS.SOL.decimals).toString(),
+        minOutAtomic: parseDecimalToAtomic(String(data.get("minimum")), ASSETS.USDC.decimals).toString(),
+      });
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Invalid amount.");
+    }
+  }
+
+  return <div className="app-page">
+    <header className="app-topbar"><div className="app-topbar-inner">
+      <Link className="brand" href="/">PATOK</Link>
+      <Link className="link" href="/#connect">Connect your agent ↗</Link>
+    </div></header>
+    <main className="app-main">
+      <div className="patok-panel">
+        <nav className="rail" aria-label="Patok menu">
+          {menus.map(({ tab: item, label, icon }) => <button key={item} className="rail-item"
+            type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>
+            <span aria-hidden="true">{icon}</span> {label}
+          </button>)}
+        </nav>
+        <div className="view">
+          {tab === "market" && <MarketView snapshot={market?.asset === asset && market.range === range ? market : null}
+            range={range} asset={asset} loading={loading} error={marketError} onRetry={() => setRetry((n) => n + 1)}
+            onRangeChange={setRange} onAssetChange={setAsset} onCreateReview={create} creating={busy === "create"} />}
+          {tab === "review" && (review ? <ReviewView review={review} now={now || Date.parse(review.latest.capturedAt)}
+            refreshing={busy === "refresh"} updatingPolicy={busy === "update"} error={reviewError}
+            onRefresh={() => void submit("refresh")} onUpdateMin={(minOutAtomic) => submit("update", { minOutAtomic })}
+            layoutProgram={layout} layoutError={layoutError} layoutLoading={layoutLoading}
+            onOpenUiRefresh={() => void submit("refresh")} /> : <section>
+            <h1 className="view-title">Review Quote</h1>
+            <p>Request an indicative SOL → USDC quote and compare its minimum output with yours.</p>
+            <form className="direct-review" onSubmit={createFromForm}>
+              <label>SOL amount<input name="amount" inputMode="decimal" defaultValue="0.1" required /></label>
+              <label>Minimum USDC<input name="minimum" inputMode="decimal" defaultValue="5.45" required /></label>
+              <button className="btn btn-primary" disabled={busy !== null}>Review quote</button>
+            </form>
+            {reviewError && <p role="alert" className="banner banner-error">{reviewError}</p>}
+          </section>)}
+          {tab === "receipts" && <ReceiptEmpty />}
+        </div>
+      </div>
+    </main>
+  </div>;
+}
