@@ -3,13 +3,13 @@ import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 
-const resourceUri = "ui://patok/openui-v1.html";
+const resourceUri = "ui://patok/openui-v2.html";
 
 export const patokAppMeta = {
   ui: { resourceUri },
 };
 
-export function registerPatokAppResource(server: McpServer) {
+export function registerPatokAppResource(server: McpServer, baseUrl: string) {
   registerAppResource(
     server,
     "Patok market and quote cards",
@@ -19,6 +19,7 @@ export function registerPatokAppResource(server: McpServer) {
       contents: [{
         uri: resourceUri,
         mimeType: RESOURCE_MIME_TYPE,
+        _meta: { ui: { domain: baseUrl, prefersBorder: true } },
         text: await readFile(join(process.cwd(), "dist/patok-mcp-app.html"), "utf8"),
       }],
     }),

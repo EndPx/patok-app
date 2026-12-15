@@ -1,6 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { getCryptoMarkets } from "@/lib/server/crypto-market";
+import { getStocksMarkets } from "@/lib/server/stocks-market";
+import { registerDashboardTools } from "./mcp-dashboard-tools";
 import { buildMarketOpenUiProgram } from "@/lib/openui/market-program";
 import { buildReviewOpenUiProgram } from "@/lib/openui/program";
 import { patokAppMeta, registerPatokAppResource } from "./mcp-app-resource";
@@ -62,6 +65,9 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
       annotations: { readOnlyHint: true },
     },
     async () => {
+      const [market, crypto, stocks] = await Promise.allSettled([
+        getMarketSnapshot("7d", "SOL"), getCryptoMarkets(), getStocksMarkets(),
+      ] as const);
       const menu = {
         market: `${baseUrl}/apps?tab=market`,
         reviewQuote: `${baseUrl}/apps?tab=review`,
@@ -74,13 +80,17 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
           ...menu,
           openUi: {
             kind: "home",
-            program: 'root = Dashboard(@DashboardNavigate("market"), @DashboardNavigate("review"), @DashboardNavigate("wallet"), @DashboardNavigate("receipts"))',
+            program: 'root = Dashboard(@DashboardNavigate("market"), @DashboardNavigate("crypto"), @DashboardNavigate("stocks"), @DashboardNavigate("portfolio"), @DashboardNavigate("activity"), @DashboardNavigate("review"), @DashboardNavigate("wallet"), @DashboardNavigate("receipts"))',
           },
-          dashboard: await getMarketSnapshot("7d", "SOL").then((snapshot) => ({
-            ...snapshot,
-            openUi: buildMarketOpenUiProgram(snapshot),
+          overview: {
+            cryptoCount: crypto.status === "fulfilled" ? crypto.value.count : null,
+            stockCount: stocks.status === "fulfilled" ? stocks.value.count : null,
+          },
+          dashboard: market.status === "fulfilled" ? {
+            ...market.value,
+            openUi: buildMarketOpenUiProgram(market.value),
             viewUrl: baseUrl + "/apps?asset=SOL&range=7d",
-          })).catch(() => null),
+          } : null,
         },
       };
     },
@@ -300,6 +310,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  registerPatokAppResource(server);
+  registerDashboardTools(server);
+  registerPatokAppResource(server, baseUrl);
   return server;
 }

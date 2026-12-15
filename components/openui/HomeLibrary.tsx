@@ -1,16 +1,18 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { Activity, ArrowUpRight, ChartNoAxesCombined, ClipboardList, Expand, Wallet } from "lucide-react";
+import { Activity, ArrowUpRight, ChartCandlestick, ChartNoAxesCombined, ClipboardList, Expand, History, LayoutDashboard, Wallet } from "lucide-react";
 import { action, createLibrary, defineAction, defineComponent, useTriggerAction } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 
-export const dashboardSections = ["market", "review", "wallet", "receipts"] as const;
-const icon = [ChartNoAxesCombined, Activity, Wallet, ClipboardList];
-const label = ["Market", "Review quote", "Wallet", "Receipts"];
+export const dashboardSections = ["market", "crypto", "stocks", "portfolio", "activity", "review", "wallet", "receipts"] as const;
+export type DashboardSection = (typeof dashboardSections)[number];
+export type DashboardPanel = Exclude<DashboardSection, "wallet" | "receipts">;
+const icon = [LayoutDashboard, ChartCandlestick, ChartNoAxesCombined, Wallet, History, Activity, Wallet, ClipboardList];
+const label = ["Dashboard", "Crypto", "Stocks", "Portfolio", "Activity", "Review quote", "Wallet", "Receipts"];
 
 type DashboardContextValue = {
-  active: "market" | "review";
+  active: DashboardPanel;
   main: ReactNode;
   sidebar: ReactNode;
   expand?: () => void;
@@ -35,6 +37,10 @@ const Dashboard = defineComponent({
   description: "Patok desktop dashboard with navigation, a workspace, and a watchlist.",
   props: z.object({
     market: action(),
+    crypto: action(),
+    stocks: action(),
+    portfolio: action(),
+    activity: action(),
     review: action(),
     wallet: action(),
     receipts: action(),
@@ -64,8 +70,8 @@ const Dashboard = defineComponent({
         </aside>
         <div className="dashboard-content">
           <header className="dashboard-title">
-            <h1>{active === "market" ? "Market overview" : "Review quote"}</h1>
-            {expand && <button className="open-patok dashboard-expand" type="button" onClick={expand}>
+            <h1>{active === "market" ? "Market overview" : label[dashboardSections.indexOf(active)]}</h1>
+            {expand && <button className="mcp-button dashboard-expand" type="button" onClick={expand}>
               <Expand size={15} aria-hidden="true" /> {fullscreen ? "Exit full screen" : "Full screen"}
             </button>}
           </header>

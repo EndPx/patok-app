@@ -36,13 +36,14 @@ try {
   if (requireMcpApp) {
     const uri = tools.find(({ name }) => name === "market_view")._meta?.ui?.resourceUri;
     assert.match(uri ?? "", /^ui:\/\/patok\//);
-    for (const name of ["patok_home", "prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
+    for (const name of ["patok_home", "prepare_swap", "refresh_swap_quote", "get_swap_review", "asset_catalog", "account_snapshot"]) {
       assert.equal(tools.find((tool) => tool.name === name)._meta?.ui?.resourceUri, uri);
     }
     const resource = (await client.readResource({ uri })).contents[0];
     assert.equal(resource.mimeType, "text/html;profile=mcp-app");
     assert.match(resource.text, /<!doctype html>/i);
     assert.match(resource.text, /data-openui-component/);
+    assert.doesNotMatch(resource.text, /Open in Patok/);
   }
   const home = await client.callTool({ name: "patok_home", arguments: {} });
   assert.ok(!home.isError && home.structuredContent?.receipts);
@@ -50,6 +51,15 @@ try {
   if (requireMcpApp) {
     assert.match(home.structuredContent.openUi.program, /^root = Dashboard\(/);
     assert.match(home.structuredContent.dashboard.openUi.program, /^root = MarketCard\(/);
+    for (const market of ["crypto", "stocks"]) {
+      const catalog = await client.callTool({ name: "asset_catalog", arguments: { market } });
+      assert.ok(!catalog.isError, JSON.stringify(catalog.content));
+      assert.equal(catalog.structuredContent.openUi.kind, market);
+      assert.match(catalog.structuredContent.openUi.program, /^root = DataPanel\(/);
+      assert.ok(catalog.structuredContent.count > 0);
+    }
+    const invalid = await client.callTool({ name: "account_snapshot", arguments: { address: "invalid", view: "activity" } });
+    assert.equal(invalid.isError, true);
   }
   const unknownAddress = await client.callTool({ name: "wallet_view", arguments: { address: "invalid" } });
   assert.equal(unknownAddress.isError, true);

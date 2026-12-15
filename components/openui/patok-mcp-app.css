@@ -24,7 +24,7 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .price-up, .price-down { font-size: 12px; font-weight: 650; color: var(--positive); }
 .price-down { color: var(--negative); }
 .market-ranges { display: flex; gap: 3px; flex-wrap: wrap; }
-.market-ranges button, .proof-action-row button, .open-patok {
+.market-ranges button, .proof-action-row button, .mcp-button {
   border: 1px solid var(--border); border-radius: 8px; color: var(--text);
   padding: 5px 8px; background: transparent; font-size: 12px; font-weight: 650;
 }
@@ -47,7 +47,7 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .proof-row { display: grid; grid-template-columns: minmax(95px, 1fr) minmax(0, 1.7fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); align-items: baseline; }
 .proof-row-value { text-align: end; font-size: 13px; overflow-wrap: anywhere; }
 .proof-row-emphasis .proof-row-value { font-weight: 700; }
-.open-patok { margin: 8px 0 2px; }
+.mcp-button { margin: 8px 0 2px; }
 .status { margin: 8px 0; }
 
 .patok-dashboard {
@@ -130,3 +130,22 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .market-range-stats div { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; }
 .market-range-stats dt { color: var(--subtle); font-size: 11px; }
 .market-range-stats dd { margin: 2px 0 0; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 0 0 10px;
+}
+.dashboard-summary div { padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.dashboard-summary dt, .data-panel-header p { font-size: 12px; color: var(--subtle); }
+.dashboard-summary dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.data-panel-header h2 { margin: 0 0 6px; font-size: 16px; }
+.data-panel-header strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.data-panel-header p { margin: 5px 0 14px; }
+.data-panel-table { max-width: 100%; overflow: auto; }
+.data-panel-table table { width: 100%; min-width: 390px; border-collapse: collapse; font-size: 13px; }
+.data-panel-table thead { color: var(--subtle); font-size: 11px; }
+.data-panel-table th, .data-panel-table td { padding: 8px 5px; border-bottom: 1px solid var(--border); text-align: end; white-space: nowrap; }
+.data-panel-table th:first-child { text-align: start; white-space: normal; }
+.data-panel-table svg { vertical-align: middle; }
+.wallet-lookup { grid-template-columns: minmax(0, 1fr); }
+.wallet-lookup p { margin: 0; }
+@media (max-width: 620px) { .dashboard-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
