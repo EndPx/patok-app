@@ -1,0 +1,101 @@
+.app {
+  min-width: 0;
+}
+
+.main {
+  min-width: 0;
+}
+
+.rail {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.railItem {
+  min-width: 0;
+}
+
+.railItem .navIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+}
+
+.railItem .navIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.railItem > .navLabel {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railItem[aria-pressed="true"] > .navLabel {
+  color: var(--ink);
+}
+
+.themeToggleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+}
+
+.themeIcon {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 760px) {
+  :global(.app-main).main {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 132px);
+  }
+
+  .sidebar :global(.workspace-sidebar-footer) {
+    display: none;
+  }
+
+  .sidebar .rail {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .railItem {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 5px 2px;
+    text-align: center;
+  }
+
+  .railItem .navIcon,
+  .railItem .navIcon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .railItem > .navLabel {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    font-size: 9.5px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+}
