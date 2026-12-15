@@ -149,7 +149,7 @@ export function WorkspaceShell({ children, tab, onSignOut }: {
         </nav>
         <div className="sidebar-assurance">
           <ShieldIcon className="nav-icon" />
-          <div><strong>Your wallet</strong><span>Agent access is read-only.</span></div>
+          <div><strong>Your wallet</strong><span>You approve wallet actions.</span></div>
         </div>
         <div className="sidebar-wallet"><AccountButton onSignOut={onSignOut} /></div>
       </aside>

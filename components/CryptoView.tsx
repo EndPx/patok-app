@@ -85,7 +85,7 @@ export function CryptoView({
         <div>
           <h1 className="view-title">Crypto</h1>
           <p className="view-sub">
-            Top assets by market cap plus Solana (SOL). Prices and 7-day sparklines are read-only CoinGecko data.
+            Compare prices, market caps, and 7-day trends.
           </p>
         </div>
         <span className="attribution">
@@ -229,8 +229,7 @@ export function CryptoView({
             </table>
           </div>
           <div className={styles.tableFoot}>
-            Source: {data.source} · {data.endpoint.split("?")[0]} · Read-only market data. Click a coin to open its
-            detail and chart.
+            Open a coin to see its chart and market stats.
           </div>
         </section>
       ) : null}
