@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/montserrat";
-import "@fontsource/space-mono/latin-400.css";
-import "@fontsource/space-mono/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,6 +6,15 @@ export const metadata: Metadata = {
   description: "Read Solana markets and review indicative SOL to USDC quotes against your minimum.",
 };
 
+const themeScript = `(function(){try{var t=localStorage.getItem("patok-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
 }

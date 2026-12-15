@@ -1,0 +1,207 @@
+/* Decorative hero backdrop. Near-black base, indigo light, compositor-only
+   motion (transform + opacity). Every animation is a one-shot of 5 seconds
+   or less, so the hero settles and then stays still. */
+
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint style;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  background: radial-gradient(115% 90% at 74% 16%, #0b0e24 0%, #060814 44%, #04050a 100%);
+}
+
+/* Camera: one-shot pull-back reveal (2.8s), then static. */
+.camera {
+  position: absolute;
+  inset: -7%;
+  background: #060814;
+  transform-origin: 62% 42%;
+  transform: scale(1.05) translate3d(-0.6%, -0.4%, 0);
+  animation: camera-reveal 2.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Image: one-shot parallax settle (4.8s), then static. */
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% center;
+  opacity: 0.94;
+  transform: translate3d(-1%, -0.6%, 0) scale(1.035);
+  animation: image-parallax 4.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  -webkit-user-drag: none;
+}
+
+/* Soft indigo glow over the right/upper subject area: one-shot reveal (3.2s). */
+.light {
+  position: absolute;
+  top: -28%;
+  right: -10%;
+  bottom: -20%;
+  left: 32%;
+  background:
+    radial-gradient(
+      48% 46% at 56% 34%,
+      rgba(99, 102, 241, 0.42) 0%,
+      rgba(79, 70, 229, 0.2) 40%,
+      rgba(79, 70, 229, 0) 72%
+    ),
+    radial-gradient(
+      40% 42% at 38% 64%,
+      rgba(129, 140, 248, 0.24) 0%,
+      rgba(99, 102, 241, 0) 70%
+    );
+  opacity: 0.82;
+  transform: translate3d(2%, 1%, 0) scale(0.96);
+  animation: light-reveal 3.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Inner spark: one-shot settle (4.5s), then static. */
+.light::after {
+  content: "";
+  position: absolute;
+  inset: 12% 6% 6% 2%;
+  background: radial-gradient(
+    42% 42% at 46% 46%,
+    rgba(165, 180, 252, 0.22) 0%,
+    rgba(99, 102, 241, 0.08) 46%,
+    rgba(99, 102, 241, 0) 72%
+  );
+  transform-origin: 46% 46%;
+  opacity: 0.52;
+  transform: translate3d(-2%, -2%, 0) scale(0.98);
+  animation: spark-settle 4.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Readability wash: dense at the left for copy, soft at the top for upper
+   content, fading to near-black at the bottom to meet the page. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(4, 5, 10, 0.82) 0%,
+      rgba(4, 5, 10, 0.34) 14%,
+      rgba(4, 5, 10, 0) 34%,
+      rgba(4, 5, 10, 0.06) 58%,
+      rgba(4, 5, 10, 0.74) 88%,
+      #04050a 100%
+    ),
+    linear-gradient(
+      90deg,
+      #04050a 0%,
+      rgba(4, 5, 10, 0.94) 20%,
+      rgba(4, 5, 10, 0.78) 38%,
+      rgba(5, 6, 13, 0.46) 54%,
+      rgba(5, 6, 14, 0.16) 72%,
+      rgba(5, 6, 14, 0) 92%
+    );
+}
+
+@keyframes camera-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) translate3d(2.4%, 1.6%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.05) translate3d(-0.6%, -0.4%, 0);
+  }
+}
+
+@keyframes image-parallax {
+  0% {
+    opacity: 0.94;
+    transform: translate3d(1.4%, 1.1%, 0) scale(1.07);
+  }
+  100% {
+    opacity: 0.94;
+    transform: translate3d(-1%, -0.6%, 0) scale(1.035);
+  }
+}
+
+@keyframes light-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(6%, 2%, 0) scale(0.9);
+  }
+  100% {
+    opacity: 0.82;
+    transform: translate3d(2%, 1%, 0) scale(0.96);
+  }
+}
+
+@keyframes spark-settle {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(4%, 6%, 0) scale(0.86);
+  }
+  100% {
+    opacity: 0.52;
+    transform: translate3d(-2%, -2%, 0) scale(0.98);
+  }
+}
+
+/* Small screens: one moving light layer only and a stronger wash so copy
+   stays readable when it stacks over the image. */
+@media (max-width: 700px) {
+  .light::after {
+    display: none;
+  }
+
+  .scrim {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(4, 5, 10, 0.86) 0%,
+        rgba(4, 5, 10, 0.4) 16%,
+        rgba(4, 5, 10, 0.1) 38%,
+        rgba(4, 5, 10, 0.22) 58%,
+        rgba(4, 5, 10, 0.86) 88%,
+        #04050a 100%
+      ),
+      linear-gradient(
+        90deg,
+        rgba(4, 5, 10, 0.92) 0%,
+        rgba(4, 5, 10, 0.62) 42%,
+        rgba(4, 5, 10, 0.22) 76%,
+        rgba(5, 6, 14, 0.12) 100%
+      );
+  }
+}
+
+/* Reduced motion: same composition, fully static. */
+@media (prefers-reduced-motion: reduce) {
+  .camera,
+  .image,
+  .light,
+  .light::after {
+    animation: none;
+  }
+
+  .camera {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+
+  .image {
+    transform: none;
+  }
+
+  .light {
+    opacity: 0.78;
+    transform: none;
+  }
+
+  .light::after {
+    opacity: 0.5;
+    transform: none;
+  }
+}

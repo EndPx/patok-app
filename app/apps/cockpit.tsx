@@ -38,6 +38,7 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
   initialTab: Tab;
 }) {
   const { ready, authenticated, address, logout } = useWalletSession();
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [signOutError, setSignOutError] = useState(false);
   const [tab, setTab] = useState<Tab>(initialReview ? "review" : initialTab);
   const [asset, setAsset] = useState(initialAsset);
@@ -53,6 +54,21 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
   const [layout, setLayout] = useState<string | null>(null);
   const [layoutError, setLayoutError] = useState<string | null>(null);
   const [layoutLoading, setLayoutLoading] = useState(false);
+
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem("patok-theme"); } catch { /* storage unavailable */ }
+    const next = stored === "light" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try { window.localStorage.setItem("patok-theme", next); } catch { /* storage unavailable */ }
+  }
 
   useEffect(() => {
     if (tab !== "market") return;
@@ -139,8 +155,16 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
   return <div className="app-page">
     <a className="workspace-skip" href="#workspace-content">Skip to content</a>
     <aside className="workspace-sidebar">
-      <div className="workspace-brand">
-        <Link className="brand workspace-identity" href="/"><PatokMark /> PATOK</Link>
+      <div className="workspace-brand-row">
+        <div className="workspace-brand">
+          <Link className="brand workspace-identity" href="/"><PatokMark /> PATOK</Link>
+        </div>
+        <button className="theme-toggle" type="button" onClick={toggleTheme}
+          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+          <span className="theme-toggle-icon" aria-hidden="true">{theme === "dark" ? "\u2600" : "\u263E"}</span>
+          <span>{theme === "dark" ? "Light" : "Dark"}</span>
+        </button>
       </div>
       <nav className="rail" aria-label="Workspace navigation">
         {menus.map(({ tab: item, label, icon }) => (
