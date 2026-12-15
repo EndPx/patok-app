@@ -3,7 +3,9 @@ import { boundedGetOrFetch, resetBoundedCacheForTests, toCacheIssue, type Bounde
 import {
   COINGECKO_ATTRIBUTION,
   COINGECKO_ATTRIBUTION_URL,
+  joinChartPricesAndVolumes,
   normalizeMarketRow,
+  type CryptoChartPoint,
   resolveCoinGeckoRequestConfig,
   sanitizeCoinGeckoImageUrl,
 } from "./crypto-market";
@@ -181,7 +183,7 @@ export function normalizeRwasStockRow(raw: unknown): StockMarketAsset | null {
     id,
     symbol: symbol.toUpperCase(),
     name,
-    imageUrl: sanitizeCoinGeckoImageUrl(row.image),
+    imageUrl: sanitizeCoinGeckoImageUrl(row.image) ?? sanitizeCoinGeckoImageUrl(record(row.image).large),
     issuer: extractIssuer(row, marketData),
     priceUsd: positiveNumber(marketData.current_price),
     change1hPct: finiteNumber(marketData.price_change_percentage_1h_in_currency),
@@ -369,4 +371,120 @@ export async function getStocksMarkets(rawIssuer: unknown = null): Promise<Stock
 
 export function resetStocksCacheForTests(): void {
   resetBoundedCacheForTests("stocks");
+  resetBoundedCacheForTests("stock-charts");
+  resetBoundedCacheForTests("stock-products");
+}
+
+export type SolanaStockProduct = {
+  id: string;
+  name: string;
+  symbol: string;
+  mint: string;
+  network: "Solana";
+  issuer: string | null;
+};
+
+export type StockDetailResponse = {
+  asset: StockMarketAsset;
+  mode: StocksMode;
+  points: CryptoChartPoint[];
+  products: SolanaStockProduct[];
+  chartStale: boolean;
+  metadataUnavailable: boolean;
+};
+
+function record(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+}
+
+function solanaProduct(raw: unknown, issuer: string | null): SolanaStockProduct | null {
+  const row = record(raw);
+  const id = cleanText(row.id, 100);
+  const name = cleanText(row.name, 140);
+  const symbol = cleanText(row.symbol, 32);
+  const mint = cleanText(record(row.platforms).solana, 44);
+  if (!id || !name || !symbol || !mint || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return null;
+  return { id, name, symbol: symbol.toUpperCase(), mint, network: "Solana", issuer };
+}
+
+export async function getStockDetail(id: string | null, range: string | null): Promise<StockDetailResponse> {
+  if (!id || !/^[a-z0-9][a-z0-9._-]{0,99}$/.test(id)) {
+    throw new StockRequestError("INVALID_STOCK", 400, "Choose a stock from the catalog.");
+  }
+  if (range !== null && range !== "7d") {
+    throw new StockRequestError("INVALID_RANGE", 400, "Stock history is available for 7 days.");
+  }
+
+  const catalog = await getStocksMarkets();
+  const asset = catalog.assets.find((item) => item.id === id);
+  if (!asset) throw new StockRequestError("STOCK_NOT_FOUND", 404, "This stock is unavailable in the current catalog.");
+
+  const config = resolveCoinGeckoRequestConfig();
+  const fallback = catalog.mode === "xstocks-fallback";
+  const key = `${catalog.mode}:${id}`;
+  const base = `${fallback ? "/coins" : "/rwas"}/${encodeURIComponent(id)}`;
+  const fetchDetail = (path: string) => fetchJson(`${config.baseUrl}${path}`, {
+    label: "CoinGecko stock detail",
+    headers: config.headers,
+    timeoutMs: 6500,
+    retries: 0,
+  });
+
+  const [chart, metadata] = await Promise.allSettled([
+    boundedGetOrFetch("stock-charts", key, {
+      ttlMs: 120_000, staleTtlMs: 30 * 60_000, maxKeys: MAX_STOCK_ROWS,
+      fetcher: async () => {
+        const query = fallback ? "vs_currency=usd&days=7" : "days=7";
+        const raw = record(await fetchDetail(`${base}/market_chart?${query}`));
+        const points = joinChartPricesAndVolumes(
+          fallback ? raw.prices : raw.tokenized_prices,
+          fallback ? raw.total_volumes : raw.tokenized_total_volumes,
+        ).filter(({ t }) => t > 0 && t <= 8.64e15);
+        if (points.length < 2) throw new ProviderError("INVALID_PAYLOAD", "Stock history is unavailable.");
+        return points;
+      },
+    }),
+    boundedGetOrFetch("stock-products", key, {
+      ttlMs: 300_000, staleTtlMs: 300_000, maxKeys: MAX_STOCK_ROWS,
+      fetcher: async () => {
+        const query = fallback ? "localization=false&tickers=false&market_data=false&community_data=false&developer_data=false" : "tokens=true";
+        const raw = record(await fetchDetail(`${base}?${query}`));
+        if (raw.id !== id) throw new ProviderError("INVALID_PAYLOAD", "Stock metadata is unavailable.");
+        const products = new Map<string, SolanaStockProduct>();
+        const rows = fallback ? [raw] : Array.isArray(raw.tokens) ? raw.tokens : [];
+        for (const row of rows) {
+          const issuer = fallback ? asset.issuer : cleanText(record(record(row).issuer_details).name, 120);
+          const product = solanaProduct(row, issuer);
+          if (product) products.set(product.mint, product);
+        }
+        const market = normalizeRwasStockRow({ ...raw, asset_type: "stock" });
+        return {
+          products: [...products.values()],
+          imageUrl: sanitizeCoinGeckoImageUrl(record(raw.image).large),
+          market: fallback ? null : market,
+        };
+      },
+    }),
+  ]);
+
+  const details = metadata.status === "fulfilled" ? metadata.value.value : null;
+  const market = details?.market;
+  return {
+    asset: {
+      ...asset,
+      imageUrl: details?.imageUrl ?? asset.imageUrl,
+      priceUsd: market?.priceUsd ?? asset.priceUsd,
+      change24hPct: market?.change24hPct ?? asset.change24hPct,
+      high24hUsd: market?.high24hUsd ?? asset.high24hUsd,
+      low24hUsd: market?.low24hUsd ?? asset.low24hUsd,
+      marketCapUsd: market?.marketCapUsd ?? asset.marketCapUsd,
+      volume24hUsd: market?.volume24hUsd ?? asset.volume24hUsd,
+      sparkline7d: market && market.sparkline7d.length >= 2 ? market.sparkline7d : asset.sparkline7d,
+    },
+    mode: catalog.mode,
+    points: chart.status === "fulfilled" ? chart.value.value : [],
+    chartStale: chart.status === "fulfilled" && chart.value.stale,
+    products: details?.products ?? [],
+    metadataUnavailable: metadata.status === "rejected",
+  };
 }

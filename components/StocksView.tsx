@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { StockDetail } from "./StockDetail";
 import { useEffect, useMemo, useState } from "react";
 import { fmtChangePct, fmtCompactUsd, fmtPriceUsd, wibShortDateTime } from "@/lib/client/format";
 import type { StocksResponse } from "@/lib/server/stocks-market";
@@ -25,6 +28,9 @@ function changeClass(value: number | null): string {
 }
 
 export function StocksView() {
+  const stock = useSearchParams().get("stock");
+  const router = useRouter();
+
   const [state, setState] = useState<StocksState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [issuerFilter, setIssuerFilter] = useState<string | null>(null);
@@ -63,15 +69,15 @@ export function StocksView() {
     if (data && issuerFilter && !data.issuers.includes(issuerFilter)) setIssuerFilter(null);
   }, [data, issuerFilter]);
 
+  const selected = data?.assets.find((asset) => asset.id === stock);
+  if (selected && data) return <StockDetail key={selected.id} initial={selected} mode={data.mode} />;
+
   return (
     <div>
       <header className="view-head">
         <div>
           <h1 className="view-title">Stocks</h1>
-          <p className="view-sub">
-            Tokenized stock tokens from CoinGecko real-world-asset markets. Prices are token prices, not underlying
-            share prices.
-          </p>
+
         </div>
         {data && (
           <span className="attribution">
@@ -99,21 +105,7 @@ export function StocksView() {
 
       {data ? (
         <>
-          <div className={`banner banner-neutral ${styles.priceNote}`} role="note">
-            <span>
-              <strong>Token price, not share price.</strong> {data.note}
-            </span>
-          </div>
-
-          {data.fallback && (
-            <div className={`banner banner-neutral ${styles.fallbackNote}`} role="status">
-              <span>
-                <strong>xStocks fallback active.</strong> CoinGecko RWA stock markets were unavailable
-                {data.fallbackReason ? ` (${data.fallbackReason.message})` : ""}. Showing the labelled xStocks catalog
-                from <code>{data.endpoint.split("?")[0]}</code> instead.
-              </span>
-            </div>
-          )}
+          {stock && <p role="status">This stock is unavailable in the current catalog.</p>}
 
           {data.stale && (
             <div className={`banner banner-neutral ${styles.notice}`} role="status">
@@ -128,16 +120,11 @@ export function StocksView() {
             <div className={styles.tableHead}>
               <div>
                 <h2 id="stocks-table-title">Tokenized stock markets</h2>
-                <p className={styles.tableSub}>
-                  {data.label} · {data.count} tokens · source {data.source}
-                  {data.issuer ? ` · issuer filter ${data.issuer}` : ""}
-                  {" · "}fetched {wibShortDateTime(data.fetchedAt)}
-                  {data.stale ? " · cached" : " · fresh"}
-                </p>
+                <p className={styles.tableSub}>{data.count} assets &middot; USD token prices</p>
               </div>
               <div className={styles.headActions}>
                 <span className={data.fallback ? styles.modeFallback : styles.modePrimary}>
-                  {data.fallback ? "xStocks fallback" : "CoinGecko RWA"}
+                  {data.fallback ? "xStocks" : "CoinGecko RWA"}
                 </span>
                 <button className="btn btn-sm" type="button" onClick={() => setAttempt((n) => n + 1)}>
                   Refresh
@@ -181,7 +168,7 @@ export function StocksView() {
                   <thead>
                     <tr>
                       <th scope="col" className={styles.colAsset}>Token</th>
-                      <th scope="col" className={styles.colIssuer}>Issuer</th>
+                      {data.issuers.length > 0 && <th scope="col" className={styles.colIssuer}>Issuer</th>}
                       <th scope="col" className={styles.colRight}>Token price</th>
                       <th scope="col" className={styles.colRight}>24h</th>
                       <th scope="col" className={`${styles.colRight} ${styles.colVolume}`}>24h Volume</th>
@@ -197,10 +184,11 @@ export function StocksView() {
                           : 0)) >= 0
                           ? styles.sparkUp
                           : styles.sparkDown;
+                      const href = `/apps?tab=stocks&stock=${encodeURIComponent(asset.id)}`;
                       return (
-                        <tr key={`${asset.id}:${asset.issuer ?? "none"}`} className={styles.row}>
+                        <tr onClick={() => router.push(href)} key={`${asset.id}:${asset.issuer ?? "none"}`} className={styles.row}>
                           <td className={styles.colAsset}>
-                            <div className={styles.assetCell}>
+                            <Link href={href} className={styles.assetCell} onClick={(event) => event.stopPropagation()}>
                               {asset.imageUrl ? (
                                 <img className={styles.logo} src={asset.imageUrl} alt="" width={28} height={28} loading="lazy" decoding="async" />
                               ) : (
@@ -210,7 +198,7 @@ export function StocksView() {
                                 <strong>{asset.name}</strong>
                                 <small>{asset.symbol}</small>
                               </span>
-                            </div>
+                            </Link>
                           </td>
                           <td className={styles.colIssuer}>{asset.issuer ?? "—"}</td>
                           <td className={styles.colRight}>
@@ -232,13 +220,7 @@ export function StocksView() {
               </div>
             )}
 
-            <div className={styles.tableFoot}>
-              Source: {data.source} · {data.endpoint.split("?")[0]} · These are onchain tokenized-stock token prices,
-              never the underlying stock&apos;s spot price. Read-only data; no orders, signatures, or transactions are
-              prepared or submitted.
-              {data.assets.some((asset) => asset.sparkline7d.length === 0) &&
-                " Sparklines are shown only when the provider returns them; missing series are marked —."}
-            </div>
+
           </section>
         </>
       ) : null}

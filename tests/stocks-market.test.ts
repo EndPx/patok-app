@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getStockDetail,
   getStocksMarkets,
   normalizeRwasStockRow,
   parseRwasStocksPayload,
@@ -173,5 +174,60 @@ describe("stocks service", () => {
       status: 400,
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("stock detail", () => {
+  it("joins only matching RWA volume timestamps and lists Solana products from metadata", async () => {
+    const mint = "So11111111111111111111111111111111111111112";
+    const t = 1_780_000_000_000;
+    const row = { id: "nvidia", name: "NVIDIA", symbol: "nvda", tokenized_market_data: { current_price: 121 } };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/rwas/markets")) return jsonResponse([row]);
+      if (url.pathname.endsWith("/rwas/nvidia/market_chart") && url.searchParams.get("days") === "7") {
+        return jsonResponse({
+          tokenized_prices: [[t, 120], [t + 1000, 121]],
+          tokenized_total_volumes: [[t, 200], [t + 999, 300]],
+        });
+      }
+      if (url.pathname.endsWith("/rwas/nvidia") && url.searchParams.get("tokens") === "true") {
+        return jsonResponse({
+          ...row,
+          tokens: [
+            { id: "nvidia-xstock", name: "NVIDIA xStock", symbol: "nvdax", platforms: { solana: mint }, issuer_details: { name: "xStocks" } },
+            { id: "nvidia-eth", name: "NVIDIA E", symbol: "nvdae", platforms: { ethereum: "0x000000000000" } },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(getStockDetail("nvidia", "30d")).rejects.toMatchObject({ code: "INVALID_RANGE" });
+    await expect(getStockDetail("absent", "7d")).rejects.toMatchObject({ code: "STOCK_NOT_FOUND" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const detail = await getStockDetail("nvidia", "7d");
+    expect(detail.points).toEqual([
+      { t, price: 120, volume: 200 },
+      { t: t + 1000, price: 121, volume: null },
+    ]);
+    expect(detail.products).toEqual([{ id: "nvidia-xstock", name: "NVIDIA xStock", symbol: "NVDAX", mint, network: "Solana", issuer: "xStocks" }]);
+    await getStockDetail("nvidia", "7d");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the xStocks indicator without inventing timestamps when history fails", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.endsWith("/coins/markets")) {
+        return jsonResponse([{ id: "tesla-xstock", name: "Tesla xStock", symbol: "tslax", current_price: 100, sparkline_in_7d: { price: [98, 100] } }]);
+      }
+      return jsonResponse({}, 403);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const detail = await getStockDetail("tesla-xstock", "7d");
+    expect(detail).toMatchObject({ mode: "xstocks-fallback", points: [], products: [], asset: { sparkline7d: [98, 100] } });
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("/coins/tesla-xstock/market_chart?vs_currency=usd&days=7"))).toBe(true);
   });
 });

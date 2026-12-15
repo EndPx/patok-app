@@ -81,7 +81,7 @@ export function CryptoView({
 
   return (
     <div>
-      <header className="view-head">
+      {!selected && <header className="view-head">
         <div>
           <h1 className="view-title">Crypto</h1>
           <p className="view-sub">
@@ -93,7 +93,7 @@ export function CryptoView({
             Data by CoinGecko API
           </a>
         </span>
-      </header>
+      </header>}
 
       {state.status === "error" ? (
         <div className="banner banner-error" role="alert" style={{ marginBottom: 14 }}>
@@ -132,13 +132,14 @@ export function CryptoView({
 
       {selected && data ? (
         <CryptoDetail
+          key={selected.id}
           asset={selected}
           maxRangeSupported={data.capabilities.maxRange}
           onClose={() => onCoinChange(null)}
         />
       ) : null}
 
-      {data ? (
+      {data && !selected ? (
         <section className={`overview-card workspace-panel ${styles.tableCard}`} aria-labelledby="crypto-table-title">
           <div className={styles.tableHead}>
             <div>

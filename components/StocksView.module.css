@@ -316,3 +316,12 @@
     padding: 10px 16px;
   }
 }
+
+.assetCell {
+  color: inherit;
+  text-decoration: none;
+}
+
+.row {
+  cursor: pointer;
+}

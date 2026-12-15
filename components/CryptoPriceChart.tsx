@@ -51,6 +51,7 @@ export function CryptoPriceChart({
   symbol: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const [pointerY, setPointerY] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gradientId = useId();
   const [width, setWidth] = useState(720);
@@ -95,6 +96,13 @@ export function CryptoPriceChart({
   const selectedTime = wibDateTime(selectedIso);
   const selectedVolume = fmtCompactUsd(selected.volume);
   const selectedPrice = fmtPriceUsd(selected.price);
+  const pointY = y(selected.price);
+  const tooltipHeight = 80;
+  const tooltipAbove = Math.max(4, pointY - tooltipHeight - 14);
+  const overlapsPointer = pointerY !== null && pointerY >= tooltipAbove - 8 && pointerY <= tooltipAbove + tooltipHeight + 8;
+  const tooltipTop = overlapsPointer
+    ? Math.min(HEIGHT - tooltipHeight - 4, Math.max(pointY, pointerY) + 14)
+    : tooltipAbove;
 
   function scrub(event: PointerEvent<SVGSVGElement>) {
     const matrix = event.currentTarget.getScreenCTM();
@@ -110,6 +118,7 @@ export function CryptoPriceChart({
         best = i;
       }
     }
+    setPointerY(position.y);
     setActive(best);
   }
 
@@ -134,6 +143,7 @@ export function CryptoPriceChart({
         return;
     }
     event.preventDefault();
+    setPointerY(null);
     setActive(Math.max(0, Math.min(points.length - 1, next)));
   }
 
@@ -208,7 +218,7 @@ export function CryptoPriceChart({
             aria-hidden="true"
             style={{
               left: Math.max(4, Math.min(width - 190, x(selected.t) + (x(selected.t) > width / 2 ? -200 : 14))),
-              top: Math.max(4, y(selected.price) - 110),
+              top: tooltipTop,
             }}
           >
             <time dateTime={selectedIso}>{selectedTime}</time>

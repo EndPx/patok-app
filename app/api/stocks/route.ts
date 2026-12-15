@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ProviderError } from "@/lib/providers/http";
-import { getStocksMarkets, StockRequestError } from "@/lib/server/stocks-market";
+import { getStockDetail, getStocksMarkets, StockRequestError } from "@/lib/server/stocks-market";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -50,7 +50,9 @@ function errorResponse(err: unknown): NextResponse {
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const snapshot = await getStocksMarkets(url.searchParams.get("issuer") ?? null);
+    const snapshot = url.searchParams.has("id")
+      ? await getStockDetail(url.searchParams.get("id"), url.searchParams.get("range"))
+      : await getStocksMarkets(url.searchParams.get("issuer"));
     return NextResponse.json(snapshot, {
       headers: { "cache-control": "no-store", "x-patok-mode": "read-only" },
     });
