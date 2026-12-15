@@ -43,8 +43,9 @@ export type ReconciliationInput = {
   outputDecimals: number;
   expectedInputAmountRaw: string;
   requiredMinimumOutputRaw: string;
+  /** Separate signed cap for the network fee only. */
   maximumNetworkFeeLamports: string;
-  /** Signed cap for network fee + any wallet-native debit; no default. */
+  /** Separate signed cap for net wallet-native debit; no default. */
   maximumWalletNativeDebitLamportsRaw: string;
 };
 
@@ -106,6 +107,9 @@ type Validated = ReconciliationInput & {
   minimumOutputRaw: bigint;
   maximumNetworkFee: bigint;
   maximumNativeDebit: bigint;
+  inputIsSol: boolean;
+  solMint: string;
+  solDecimals: number;
 };
 
 function validate(input: ReconciliationInput): Validated {
@@ -147,6 +151,9 @@ function validate(input: ReconciliationInput): Validated {
     minimumOutputRaw,
     maximumNetworkFee,
     maximumNativeDebit,
+    inputIsSol: pair.input.symbol === "SOL",
+    solMint: pair.input.symbol === "SOL" ? pair.input.mint : pair.output.mint,
+    solDecimals: pair.input.symbol === "SOL" ? pair.input.decimals : pair.output.decimals,
   };
 }
 
@@ -252,12 +259,16 @@ function readReceipt(
   const fee = lamports(meta.fee);
   if (fee <= 0n || fee > input.maximumNetworkFee) return invalid();
   const nativeDebit = beforeLamports[0] - afterLamports[0];
-  // Bound net native wallet movement; a credit that hides fee is rejected.
-  if (nativeDebit < fee || nativeDebit > input.maximumNativeDebit) return invalid();
+  // Bound net native wallet debit. Fee and total native debit are separate
+  // signed caps; a native SOL payout makes nativeDebit negative on success.
+  if (nativeDebit > input.maximumNativeDebit) return invalid();
   if (!Object.prototype.hasOwnProperty.call(meta, "err") || (meta.err !== null) !== status.failed) {
     return invalid();
   }
   if (status.failed) {
+    // Failed transactions roll back state and only charge the fee payer fee.
+    // Any other native movement is unproven evidence, not a receipt.
+    if (nativeDebit !== fee) return invalid();
     return { status: "FAILED", slot: status.slot, networkFeeLamports: fee.toString() };
   }
 
@@ -268,6 +279,18 @@ function readReceipt(
   let outputDelta = 0n;
   let hasInput = false;
   let hasOutput = false;
+  let walletSolDelta = 0n;
+  let counterpartySolDelta = 0n;
+  let createdWalletTokenRent = 0n;
+  let closedWalletTokenLamports = 0n;
+  // WSOL token accounts hold native lamports: reserve = lamports - amount.
+  // Other SPL token accounts hold only rent/reserve lamports.
+  const reserve = (token: BalanceEntry | undefined, accountLamports: bigint): bigint => {
+    if (!token) return 0n;
+    if (token.mint !== input.solMint) return accountLamports;
+    if (accountLamports < token.amount) return invalid();
+    return accountLamports - token.amount;
+  };
   for (const index of new Set([...pre.keys(), ...post.keys()])) {
     const before = pre.get(index);
     const after = post.get(index);
@@ -288,31 +311,80 @@ function readReceipt(
       return invalid();
     }
     const entry = before ?? after;
-    if (!entry || entry.owner !== input.walletAddress) continue;
+    if (!entry) continue;
+    if (entry.mint === input.solMint && entry.decimals !== input.solDecimals) return invalid();
+    if (entry.mint === input.inputMint && entry.decimals !== input.inputDecimals) return invalid();
+    if (entry.mint === input.outputMint && entry.decimals !== input.outputDecimals) return invalid();
+    const beforeReserve = reserve(before, beforeLamports[index]);
+    const afterReserve = reserve(after, afterLamports[index]);
     const delta = (after?.amount ?? 0n) - (before?.amount ?? 0n);
+    if (entry.owner !== input.walletAddress) {
+      if (entry.mint === input.solMint) counterpartySolDelta += delta;
+      continue;
+    }
+    // Wallet token-account reserve changes are native SOL movement separate
+    // from the trade principal, which is accounted through WSOL token deltas.
+    if (!before && after) createdWalletTokenRent += afterReserve;
+    if (before && !after) closedWalletTokenLamports += beforeReserve;
+    if (before && after && beforeReserve !== afterReserve) return invalid();
     if (entry.mint === input.inputMint) {
-      if (entry.decimals !== input.inputDecimals) return invalid();
       hasInput = true;
       inputDelta += delta;
       if (delta < 0n) grossInputDebit -= delta;
+      if (entry.mint === input.solMint) walletSolDelta += delta;
     } else if (entry.mint === input.outputMint) {
-      if (entry.decimals !== input.outputDecimals) return invalid();
       if (delta < 0n) return invalid();
       hasOutput = true;
       outputDelta += delta;
+      if (entry.mint === input.solMint) walletSolDelta += delta;
     } else if (delta !== 0n) {
       // Any wallet-owned third-token movement is outside this exact trade.
       return invalid();
     }
   }
+  // Native SOL trade flow, net of network fee and only proven wallet token
+  // rent/cleanup, must equal the WSOL token flow at the exact fee payer.
+  const nativeTradeSignedDebit =
+    nativeDebit - fee - createdWalletTokenRent + closedWalletTokenLamports;
+  if (nativeTradeSignedDebit !== counterpartySolDelta + walletSolDelta) {
+    return invalid();
+  }
+  if (input.inputIsSol) {
+    // SELL SOL -> USDC: native lamports, WSOL token balance, or both.
+    if (walletSolDelta > 0n || nativeTradeSignedDebit < 0n) return invalid();
+    const actualInput = -walletSolDelta + nativeTradeSignedDebit;
+    if (
+      !hasOutput ||
+      actualInput <= 0n ||
+      grossInputDebit > input.expectedInputRaw ||
+      actualInput > input.expectedInputRaw ||
+      outputDelta < input.minimumOutputRaw ||
+      outputDelta > MAX_U64 ||
+      actualInput > MAX_U64
+    ) {
+      return invalid();
+    }
+    return {
+      status: "CONFIRMED",
+      slot: status.slot,
+      actualInputAmountRaw: actualInput.toString(),
+      actualOutputAmountRaw: outputDelta.toString(),
+      networkFeeLamports: fee.toString(),
+      actualWalletNativeDebitLamportsRaw: nativeDebit.toString(),
+    };
+  }
+  // BUY USDC -> SOL: native lamports payout, WSOL token balance, or both.
+  if (walletSolDelta < 0n || nativeTradeSignedDebit > 0n) return invalid();
   const actualInput = -inputDelta;
+  const actualOutput = walletSolDelta - nativeTradeSignedDebit;
   if (
     !hasInput ||
-    !hasOutput ||
     actualInput <= 0n ||
     grossInputDebit > input.expectedInputRaw ||
-    outputDelta < input.minimumOutputRaw ||
-    outputDelta > MAX_U64
+    actualInput > input.expectedInputRaw ||
+    actualOutput <= 0n ||
+    actualOutput < input.minimumOutputRaw ||
+    actualOutput > MAX_U64
   ) {
     return invalid();
   }
@@ -320,7 +392,7 @@ function readReceipt(
     status: "CONFIRMED",
     slot: status.slot,
     actualInputAmountRaw: actualInput.toString(),
-    actualOutputAmountRaw: outputDelta.toString(),
+    actualOutputAmountRaw: actualOutput.toString(),
     networkFeeLamports: fee.toString(),
     actualWalletNativeDebitLamportsRaw: nativeDebit.toString(),
   };

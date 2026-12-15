@@ -545,22 +545,34 @@ describe("brokerage finalized reconciliation", () => {
     expect(statusSpy).not.toHaveBeenCalled();
   });
 
-  it("confirms a finalized SELL receipt when owner, mints and SPL balances match the quote", async () => {
+  it("confirms a finalized SELL receipt when WSOL input and USDC output match the quote", async () => {
     const signature = "4".repeat(88);
-    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT, JUPITER_V6_PROGRAM];
+    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT, attacker.address];
     const tx = receiptResponse({
       signature,
       slot: 321,
       keys,
-      preBalances: [1_000_000_000, 1_000_000, 2_039_280, 1],
-      postBalances: [999_995_000, 1_000_000, 2_039_280, 1],
+      preBalances: [
+        1_000_000_000,
+        2_000_000_000 + 2_039_280,
+        2_039_280,
+        5_000_000_000 + 2_039_280,
+      ],
+      postBalances: [
+        999_995_000,
+        1_000_000_000 + 2_039_280,
+        2_039_280,
+        6_000_000_000 + 2_039_280,
+      ],
       preTokenBalances: [
         tokenBalance({ accountIndex: 1, mint: SOL_MINT, owner: wallet.address, amount: "2000000000", decimals: 9 }),
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "1000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
       ],
       postTokenBalances: [
         tokenBalance({ accountIndex: 1, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9 }),
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: attacker.address, amount: "6000000000", decimals: 9 }),
       ],
     });
     const { rpc } = fakeRpc({
@@ -580,20 +592,40 @@ describe("brokerage finalized reconciliation", () => {
 
   it("confirms a finalized BUY receipt for USDC to wrapped SOL with matching owner and mints", async () => {
     const signature = "4".repeat(88);
-    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT, SOL_MINT];
+    const keys = [
+      wallet.address,
+      "SysvarRent111111111111111111111111111111111",
+      USDC_MINT,
+      SOL_MINT,
+      attacker.address,
+    ];
     const tx = receiptResponse({
       signature,
       slot: 654,
       keys,
-      preBalances: [1_000_000_000, 1_000_000, 2_039_280, 2_039_280],
-      postBalances: [999_995_000, 1_000_000, 2_039_280, 2_039_280],
+      preBalances: [
+        1_000_000_000,
+        1_000_000,
+        2_039_280,
+        2_039_280,
+        2_000_000_000 + 2_039_280,
+      ],
+      postBalances: [
+        999_995_000,
+        1_000_000,
+        2_039_280,
+        1_000_000_000 + 2_039_280,
+        1_000_000_000 + 2_039_280,
+      ],
       preTokenBalances: [
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
         tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "0", decimals: 9 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "2000000000", decimals: 9 }),
       ],
       postTokenBalances: [
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
         tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "1000000000", decimals: 9 }),
       ],
     });
     const { rpc } = fakeRpc({
@@ -635,52 +667,108 @@ describe("brokerage finalized reconciliation", () => {
 
   it("rejects wrong mint, wrong token program or output below the authorized minimum", async () => {
     const signature = "4".repeat(88);
-    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT, SOL_MINT];
+    const keys = [
+      wallet.address,
+      "SysvarRent111111111111111111111111111111111",
+      USDC_MINT,
+      SOL_MINT,
+      attacker.address,
+    ];
     const baseReceipt = (overrides: {
       preTokenBalances: unknown[];
       postTokenBalances: unknown[];
+      postBalances?: Array<number | bigint>;
     }) =>
       receiptResponse({
         signature,
         slot: 10,
         keys,
-        preBalances: [1_000_000_000, 1_000_000, 2_039_280, 2_039_280],
-        postBalances: [999_995_000, 1_000_000, 2_039_280, 2_039_280],
-        ...overrides,
+        preBalances: [
+          1_000_000_000,
+          1_000_000,
+          2_039_280,
+          2_039_280,
+          2_000_000_000 + 2_039_280,
+        ],
+        postBalances:
+          overrides.postBalances ?? [
+            999_995_000,
+            1_000_000,
+            2_039_280,
+            1_000_000_000 + 2_039_280,
+            1_000_000_000 + 2_039_280,
+          ],
+        preTokenBalances: overrides.preTokenBalances,
+        postTokenBalances: overrides.postTokenBalances,
       });
+    const poolBefore = tokenBalance({
+      accountIndex: 4,
+      mint: SOL_MINT,
+      owner: attacker.address,
+      amount: "2000000000",
+      decimals: 9,
+    });
 
     const cases = [
       // Wrong token program: Token-2022 is not the canonical SOL/USDC SPL token program.
       baseReceipt({
         preTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
-          tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "0", decimals: 9, programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" }),
+          tokenBalance({
+            accountIndex: 3,
+            mint: SOL_MINT,
+            owner: wallet.address,
+            amount: "0",
+            decimals: 9,
+            programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+          }),
+          poolBefore,
         ],
         postTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
-          tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9, programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" }),
+          tokenBalance({
+            accountIndex: 3,
+            mint: SOL_MINT,
+            owner: wallet.address,
+            amount: "1000000000",
+            decimals: 9,
+            programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+          }),
+          tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "1000000000", decimals: 9 }),
         ],
       }),
       // Wrong output mint: JUP credited instead of SOL.
       baseReceipt({
+        postBalances: [999_995_000, 1_000_000, 2_039_280, 2_039_280, 2_000_000_000 + 2_039_280],
         preTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
           tokenBalance({ accountIndex: 3, mint: ASSETS.JUP.mint, owner: wallet.address, amount: "0", decimals: 6 }),
+          poolBefore,
         ],
         postTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
           tokenBalance({ accountIndex: 3, mint: ASSETS.JUP.mint, owner: wallet.address, amount: "1000000000", decimals: 6 }),
+          tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "2000000000", decimals: 9 }),
         ],
       }),
-      // Output one atomic unit below the authorized minimum.
+      // Output one atomic unit below the authorized minimum; all native/WSOL flows stay exact.
       baseReceipt({
+        postBalances: [
+          999_995_000,
+          1_000_000,
+          2_039_280,
+          999_999_999 + 2_039_280,
+          1_000_000_001 + 2_039_280,
+        ],
         preTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
           tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "0", decimals: 9 }),
+          poolBefore,
         ],
         postTokenBalances: [
           tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
           tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "999999999", decimals: 9 }),
+          tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "1000000001", decimals: 9 }),
         ],
       }),
     ];
@@ -696,15 +784,241 @@ describe("brokerage finalized reconciliation", () => {
     }
   });
 
-  it("audit finding: native-SOL receipts without matching WSOL balance deltas stay unreconciled", async () => {
+  it("confirms a finalized native-SOL SELL receipt with exact payer debit, proof of USDC account rent and pool WSOL delta", async () => {
     const signature = "4".repeat(88);
-    // A typical native SOL sell pays fee + 1 SOL in lamports and receives USDC tokens:
-    // there is no wallet-owned WSOL token delta for inputMint.
-    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT];
+    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", attacker.address];
     const tx = receiptResponse({
       signature,
-      slot: 10,
+      slot: 811,
       keys,
+      preBalances: [3_000_000_000, 0, 5_000_000_000 + 2_039_280],
+      postBalances: [
+        3_000_000_000 - (5_000 + 1_000_000_000 + 2_039_280),
+        2_039_280,
+        6_000_000_000 + 2_039_280,
+      ],
+      preTokenBalances: [
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
+      ],
+      postTokenBalances: [
+        tokenBalance({ accountIndex: 1, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "6000000000", decimals: 9 }),
+      ],
+    });
+    const { rpc } = fakeRpc({
+      status: async () => finalizedStatus(811),
+      transaction: async () => tx,
+    });
+    const result = await reconcileBrokerageOnChain(reconciliationInput({ signature }), rpc);
+    expect(result).toEqual({
+      status: "CONFIRMED",
+      slot: 811,
+      actualInputAmountRaw: "1000000000",
+      actualOutputAmountRaw: "146000000",
+      networkFeeLamports: "5000",
+      actualWalletNativeDebitLamportsRaw: "1002044280",
+    });
+  });
+
+  it("confirms a finalized native-SOL BUY receipt with a net native credit after the fee", async () => {
+    const signature = "4".repeat(88);
+    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", attacker.address];
+    const tx = receiptResponse({
+      signature,
+      slot: 812,
+      keys,
+      preBalances: [1_000_000_000, 2_039_280, 5_000_000_000 + 2_039_280],
+      postBalances: [
+        1_000_000_000 - 5_000 + 1_000_000_000,
+        2_039_280,
+        4_000_000_000 + 2_039_280,
+      ],
+      preTokenBalances: [
+        tokenBalance({ accountIndex: 1, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
+      ],
+      postTokenBalances: [
+        tokenBalance({ accountIndex: 1, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "4000000000", decimals: 9 }),
+      ],
+    });
+    const { rpc } = fakeRpc({
+      status: async () => finalizedStatus(812),
+      transaction: async () => tx,
+    });
+    const result = await reconcileBrokerageOnChain(buyReconciliationInput({ signature }), rpc);
+    expect(result).toEqual({
+      status: "CONFIRMED",
+      slot: 812,
+      actualInputAmountRaw: "146000000",
+      actualOutputAmountRaw: "1000000000",
+      networkFeeLamports: "5000",
+      actualWalletNativeDebitLamportsRaw: "-999995000",
+    });
+  });
+
+  it("confirms a BUY into a newly created WSOL account without counting token principal as rent", async () => {
+    const signature = "4".repeat(88);
+    const RENT = 2_039_280;
+    const keys = [
+      wallet.address,
+      "SysvarRent111111111111111111111111111111111",
+      USDC_MINT,
+      ASSETS.JUP.mint,
+      attacker.address,
+    ];
+    const tx = receiptResponse({
+      signature,
+      slot: 813,
+      keys,
+      preBalances: [1_000_000_000, 1_000_000, RENT, 0, 2_000_000_000 + RENT],
+      postBalances: [1_000_000_000 - 5_000 - RENT, 1_000_000, RENT, 1_000_000_000 + RENT, 1_000_000_000 + RENT],
+      preTokenBalances: [
+        tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "200000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "2000000000", decimals: 9 }),
+      ],
+      postTokenBalances: [
+        tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "54000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "1000000000", decimals: 9 }),
+      ],
+    });
+    const { rpc } = fakeRpc({
+      status: async () => finalizedStatus(813),
+      transaction: async () => tx,
+    });
+    const result = await reconcileBrokerageOnChain(
+      buyReconciliationInput({ signature, maximumWalletNativeDebitLamportsRaw: "2044280" }),
+      rpc,
+    );
+    expect(result).toEqual({
+      status: "CONFIRMED",
+      slot: 813,
+      actualInputAmountRaw: "146000000",
+      actualOutputAmountRaw: "1000000000",
+      networkFeeLamports: "5000",
+      actualWalletNativeDebitLamportsRaw: "2044280",
+    });
+  });
+
+  it("confirms a WSOL SELL that closes its token account, separating only the rent reserve from trade principal", async () => {
+    const signature = "4".repeat(88);
+    const RENT = 2_039_280;
+    const keys = [wallet.address, SOL_MINT, USDC_MINT, attacker.address];
+    const tx = receiptResponse({
+      signature,
+      slot: 814,
+      keys,
+      preBalances: [1_000_000_000, 1_000_000_000 + RENT, RENT, 5_000_000_000 + RENT],
+      postBalances: [1_000_000_000 - 5_000 + RENT, 0, RENT, 6_000_000_000 + RENT],
+      preTokenBalances: [
+        tokenBalance({ accountIndex: 1, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9 }),
+        tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "1000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
+      ],
+      postTokenBalances: [
+        tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: attacker.address, amount: "6000000000", decimals: 9 }),
+      ],
+    });
+    const { rpc } = fakeRpc({
+      status: async () => finalizedStatus(814),
+      transaction: async () => tx,
+    });
+    const result = await reconcileBrokerageOnChain(reconciliationInput({ signature }), rpc);
+    expect(result).toEqual({
+      status: "CONFIRMED",
+      slot: 814,
+      actualInputAmountRaw: "1000000000",
+      actualOutputAmountRaw: "145000000",
+      networkFeeLamports: "5000",
+      actualWalletNativeDebitLamportsRaw: "-2034280",
+    });
+  });
+
+  it("enforces the network-fee cap and wallet-native debit cap independently", async () => {
+    const signature = "4".repeat(88);
+    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", attacker.address];
+    const receipt = (fee: number) =>
+      receiptResponse({
+        signature,
+        slot: 820,
+        keys,
+        preBalances: [3_000_000_000, 0, 5_000_000_000 + 2_039_280],
+        postBalances: [
+          3_000_000_000 - (fee + 1_000_000_000 + 2_039_280),
+          2_039_280,
+          6_000_000_000 + 2_039_280,
+        ],
+        preTokenBalances: [
+          tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
+        ],
+        postTokenBalances: [
+          tokenBalance({ accountIndex: 1, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
+          tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "6000000000", decimals: 9 }),
+        ],
+        fee,
+      });
+    const rpcFor = (fee: number) =>
+      fakeRpc({
+        status: async () => finalizedStatus(820),
+        transaction: async () => receipt(fee),
+      }).rpc;
+
+    // Network fee exceeds its dedicated cap while total native debit stays below its own cap.
+    expect(
+      await captureError(
+        reconcileBrokerageOnChain(
+          reconciliationInput({
+            signature,
+            maximumNetworkFeeLamports: "5000",
+            maximumWalletNativeDebitLamportsRaw: "2000000000",
+          }),
+          rpcFor(6000),
+        ),
+      ),
+    ).toBeInstanceOf(ReconciliationError);
+
+    // Network fee is within cap, but fee + trade input + proven wallet token rent exceeds the native debit cap.
+    expect(
+      await captureError(
+        reconcileBrokerageOnChain(
+          reconciliationInput({
+            signature,
+            maximumNetworkFeeLamports: "100000",
+            maximumWalletNativeDebitLamportsRaw: "1000000000",
+          }),
+          rpcFor(6000),
+        ),
+      ),
+    ).toBeInstanceOf(ReconciliationError);
+
+    const confirmed = await reconcileBrokerageOnChain(
+      reconciliationInput({
+        signature,
+        maximumNetworkFeeLamports: "100000",
+        maximumWalletNativeDebitLamportsRaw: "1002045280",
+      }),
+      rpcFor(6000),
+    );
+    expect(confirmed).toEqual({
+      status: "CONFIRMED",
+      slot: 820,
+      actualInputAmountRaw: "1000000000",
+      actualOutputAmountRaw: "146000000",
+      networkFeeLamports: "6000",
+      actualWalletNativeDebitLamportsRaw: "1002045280",
+    });
+  });
+
+  it("rejects ambiguous native-SOL evidence: unproven pool flow, extra lamport debit or failed-tx debit beyond fee", async () => {
+    const signature = "4".repeat(88);
+
+    // Native lamports left the wallet and USDC arrived, but no WSOL token flow proves the SOL destination.
+    const noPoolFlow = receiptResponse({
+      signature,
+      slot: 10,
+      keys: [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT],
       preBalances: [2_000_000_000, 1_000_000, 2_039_280],
       postBalances: [999_995_000, 1_000_000, 2_039_280],
       preTokenBalances: [
@@ -714,31 +1028,100 @@ describe("brokerage finalized reconciliation", () => {
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
       ],
     });
-    const { rpc } = fakeRpc({
+    const noPoolFlowRpc = fakeRpc({
       status: async () => finalizedStatus(10),
-      transaction: async () => tx,
+      transaction: async () => noPoolFlow,
     });
-    const result = await captureError(reconcileBrokerageOnChain(reconciliationInput({ signature }), rpc));
-    expect(result).toBeInstanceOf(ReconciliationError);
+    expect(
+      await captureError(reconcileBrokerageOnChain(reconciliationInput({ signature }), noPoolFlowRpc.rpc)),
+    ).toBeInstanceOf(ReconciliationError);
+
+    // Extra unproven 0.001 SOL debit paid to a third account while the proven trade flow is unchanged.
+    const extraDebit = receiptResponse({
+      signature,
+      slot: 11,
+      keys: [wallet.address, "SysvarRent111111111111111111111111111111111", attacker.address, JUPITER_V6_PROGRAM],
+      preBalances: [3_000_000_000, 0, 5_000_000_000 + 2_039_280, 0],
+      postBalances: [
+        3_000_000_000 - (5_000 + 1_000_000_000 + 2_039_280 + 1_000_000),
+        2_039_280,
+        6_000_000_000 + 2_039_280,
+        1_000_000,
+      ],
+      preTokenBalances: [
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "5000000000", decimals: 9 }),
+      ],
+      postTokenBalances: [
+        tokenBalance({ accountIndex: 1, mint: USDC_MINT, owner: wallet.address, amount: "146000000", decimals: 6 }),
+        tokenBalance({ accountIndex: 2, mint: SOL_MINT, owner: attacker.address, amount: "6000000000", decimals: 9 }),
+      ],
+    });
+    const extraDebitRpc = fakeRpc({
+      status: async () => finalizedStatus(11),
+      transaction: async () => extraDebit,
+    });
+    expect(
+      await captureError(reconcileBrokerageOnChain(reconciliationInput({ signature }), extraDebitRpc.rpc)),
+    ).toBeInstanceOf(ReconciliationError);
+
+    // A failed receipt must debit exactly the network fee; extra debit is unproven.
+    const failedBeyondFee = receiptResponse({
+      signature,
+      slot: 12,
+      keys: [wallet.address],
+      preBalances: [1_000_000_000],
+      postBalances: [1_000_000_000 - 5_000 - 1_000],
+      preTokenBalances: [],
+      postTokenBalances: [],
+      err: { InstructionError: [0, "Custom"] },
+      fee: 5000,
+    });
+    const failedBeyondFeeRpc = fakeRpc({
+      status: async () => finalizedStatus(12, { InstructionError: [0, "Custom"] }),
+      transaction: async () => failedBeyondFee,
+    });
+    expect(
+      await captureError(reconcileBrokerageOnChain(reconciliationInput({ signature }), failedBeyondFeeRpc.rpc)),
+    ).toBeInstanceOf(ReconciliationError);
   });
 
   it("rejects receipts with mismatched owner, slot or meta.err evidence", async () => {
     const signature = "4".repeat(88);
-    const keys = [wallet.address, "SysvarRent111111111111111111111111111111111", USDC_MINT, SOL_MINT];
+    const keys = [
+      wallet.address,
+      "SysvarRent111111111111111111111111111111111",
+      USDC_MINT,
+      SOL_MINT,
+      attacker.address,
+    ];
 
     const wrongOwner = receiptResponse({
       signature,
       slot: 10,
       keys,
-      preBalances: [1_000_000_000, 1_000_000, 2_039_280, 2_039_280],
-      postBalances: [999_995_000, 1_000_000, 2_039_280, 2_039_280],
+      preBalances: [
+        1_000_000_000,
+        1_000_000,
+        2_039_280,
+        2_039_280,
+        2_000_000_000 + 2_039_280,
+      ],
+      postBalances: [
+        999_995_000,
+        1_000_000,
+        2_039_280,
+        1_000_000_000 + 2_039_280,
+        1_000_000_000 + 2_039_280,
+      ],
       preTokenBalances: [
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: attacker.address, amount: "200000000", decimals: 6 }),
         tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "0", decimals: 9 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "2000000000", decimals: 9 }),
       ],
       postTokenBalances: [
         tokenBalance({ accountIndex: 2, mint: USDC_MINT, owner: attacker.address, amount: "54000000", decimals: 6 }),
         tokenBalance({ accountIndex: 3, mint: SOL_MINT, owner: wallet.address, amount: "1000000000", decimals: 9 }),
+        tokenBalance({ accountIndex: 4, mint: SOL_MINT, owner: attacker.address, amount: "1000000000", decimals: 9 }),
       ],
     });
     const wrongOwnerRpc = fakeRpc({
