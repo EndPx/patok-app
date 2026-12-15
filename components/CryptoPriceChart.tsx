@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { fmtAxisPrice, fmtCompactUsd, fmtPriceUsd, wibDateTime } from "@/lib/client/format";
 import type { CryptoChartPoint } from "@/lib/server/crypto-market";
 import styles from "./CryptoPriceChart.module.css";
 
-const WIDTH = 720;
-const HEIGHT = 268;
+const HEIGHT = 320;
 const LEFT = 8;
-const RIGHT = 612;
 const TOP = 14;
-const BOTTOM = 226;
+const BOTTOM = HEIGHT - 34;
 
 function tickLabel(ms: number, range: string): string {
   const date = new Date(ms);
@@ -54,7 +52,17 @@ export function CryptoPriceChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const gradientId = useMemo(() => `crypto-chart-fill-${Math.random().toString(36).slice(2, 9)}`, []);
+  const gradientId = useId();
+  const [width, setWidth] = useState(720);
+  const right = Math.max(LEFT + 1, width - 76);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [points.length >= 2]);
 
   useEffect(() => {
     setActive(null);
@@ -64,7 +72,7 @@ export function CryptoPriceChart({
 
   const first = points[0].t;
   const last = points[points.length - 1].t;
-  const x = (t: number) => LEFT + ((t - first) / Math.max(1, last - first)) * (RIGHT - LEFT);
+  const x = (t: number) => LEFT + ((t - first) / Math.max(1, last - first)) * (right - LEFT);
 
   let min = Infinity;
   let max = -Infinity;
@@ -92,7 +100,7 @@ export function CryptoPriceChart({
     const matrix = event.currentTarget.getScreenCTM();
     if (!matrix) return;
     const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    if (position.x < LEFT - 12 || position.x > RIGHT + 12) return;
+    if (event.pointerType === "touch" && event.type === "pointermove" && !event.buttons) return;
     let best = 0;
     let bestDistance = Infinity;
     for (let i = 0; i < points.length; i++) {
@@ -131,21 +139,6 @@ export function CryptoPriceChart({
 
   return (
     <div className={styles.chart} ref={containerRef}>
-      <div className={styles.readout} aria-live="off">
-        <span>
-          <small>Time (WIB)</small>
-          <strong>{selectedTime}</strong>
-        </span>
-        <span>
-          <small>Price</small>
-          <strong>{selectedPrice}</strong>
-        </span>
-        <span>
-          <small>Volume</small>
-          <strong>{selected.volume === null ? "—" : selectedVolume}</strong>
-        </span>
-        <span className={styles.hint}>{active === null ? "Hover or tap the chart to inspect" : `Point ${index + 1} of ${points.length}`}</span>
-      </div>
       <div
         className={styles.scrubber}
         role="slider"
@@ -155,18 +148,20 @@ export function CryptoPriceChart({
         aria-valuemax={points.length}
         aria-valuenow={index + 1}
         aria-valuetext={`${selectedPrice} at ${selectedTime}${selected.volume === null ? ", volume unavailable" : `, volume ${selectedVolume}`}`}
+        onFocus={() => setActive((current) => current ?? points.length - 1)}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
       >
         <svg
           className={styles.svg}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          viewBox={`0 0 ${width} ${HEIGHT}`}
           role="presentation"
           onPointerMove={scrub}
           onPointerDown={scrub}
           onPointerLeave={(event) => {
-            if (!containerRef.current?.contains(document.activeElement)) setActive(null);
+            if (event.pointerType !== "touch") setActive(null);
           }}
+          onPointerCancel={() => setActive(null)}
         >
           <defs>
             <linearGradient id={gradientId} x2="0" y2="1">
@@ -178,15 +173,20 @@ export function CryptoPriceChart({
             const price = low + (high - low) * fraction;
             return (
               <g key={fraction}>
-                <line x1={LEFT} x2={RIGHT} y1={y(price)} y2={y(price)} stroke="var(--separator)" strokeDasharray="3 4" />
-                <text className={styles.axis} x={RIGHT + 8} y={y(price) + 4}>{fmtAxisPrice(price)}</text>
+                <line x1={LEFT} x2={right} y1={y(price)} y2={y(price)} stroke="var(--separator)" strokeDasharray="3 4" />
+                <text className={styles.axis} x={right + 8} y={y(price) + 4}>{fmtAxisPrice(price)}</text>
               </g>
             );
           })}
           <path d={area} fill={`url(#${gradientId})`} />
           <path d={line} fill="none" stroke={positive ? "var(--chart-5)" : "var(--danger)"} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-          <line x1={x(selected.t)} x2={x(selected.t)} y1={TOP} y2={BOTTOM} stroke="var(--muted)" strokeDasharray="3 4" />
-          <circle cx={x(selected.t)} cy={y(selected.price)} r="4" fill="var(--canvas)" stroke={positive ? "var(--chart-5)" : "var(--danger)"} strokeWidth="2" />
+          {active !== null && (
+            <g pointerEvents="none">
+              <line x1={x(selected.t)} x2={x(selected.t)} y1={TOP} y2={BOTTOM} stroke="var(--muted)" strokeDasharray="3 4" />
+              <line x1={LEFT} x2={right} y1={y(selected.price)} y2={y(selected.price)} stroke="var(--muted)" strokeDasharray="3 4" />
+              <circle cx={x(selected.t)} cy={y(selected.price)} r="4" fill="var(--canvas)" stroke={positive ? "var(--chart-5)" : "var(--danger)"} strokeWidth="2" />
+            </g>
+          )}
           {[0, 0.5, 1].map((fraction) => {
             const t = first + (last - first) * fraction;
             return (
@@ -202,6 +202,21 @@ export function CryptoPriceChart({
             );
           })}
         </svg>
+        {active !== null && (
+          <div
+            className={styles.tooltip}
+            aria-hidden="true"
+            style={{
+              left: Math.max(4, Math.min(width - 190, x(selected.t) + (x(selected.t) > width / 2 ? -200 : 14))),
+              top: Math.max(4, y(selected.price) - 110),
+            }}
+          >
+            <time dateTime={selectedIso}>{selectedTime}</time>
+            <span>Price <strong>{selectedPrice}</strong></span>
+            <span>Volume <strong>{selectedVolume}</strong></span>
+          </div>
+        )}
+
       </div>
     </div>
   );

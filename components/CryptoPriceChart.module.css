@@ -1,58 +1,45 @@
 .chart {
-  display: grid;
-  gap: 10px;
   min-width: 0;
-}
-
-.readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 20px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--control);
-}
-
-.readout > span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.readout small {
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.3;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.readout strong {
-  color: var(--ink);
-  font: 600 12.5px/1.35 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.hint {
-  margin-left: auto;
-  align-self: center;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
 }
 
 .scrubber {
+  position: relative;
   outline-offset: 4px;
   border-radius: 10px;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: 186px;
+  max-width: calc(100% - 8px);
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  box-shadow: 0 4px 16px #0005;
+  color: var(--muted);
+  font: 11px/1.35 var(--font-mono);
+}
+
+.tooltip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tooltip strong {
+  color: var(--ink);
 }
 
 .svg {
   display: block;
   width: 100%;
-  height: auto;
-  min-height: 190px;
+  height: 320px;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -60,20 +47,5 @@
 .axis {
   fill: var(--muted);
   font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-@media (max-width: 640px) {
-  .readout {
-    gap: 8px 14px;
-  }
-
-  .hint {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .svg {
-    min-height: 160px;
-  }
+  font-size: 11px;
 }
