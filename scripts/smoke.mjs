@@ -9,10 +9,10 @@ async function json(path, options) {
   return { status: res.status, data: await res.json() };
 }
 
-for (const path of ["/", "/apps", "/apps?tab=review", "/apps?tab=receipts"]) {
+for (const path of ["/", "/apps", "/apps?tab=market", "/apps?tab=review", "/apps?tab=agents", "/apps?tab=receipts", "/apps/wallet"]) {
   const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30_000) });
   assert.equal(response.status, 200, path);
-  assert.match(await response.text(), /PATOK/, path);
+  assert.ok(/patok/i.test(await response.text()), `Missing Patok branding on ${path}`);
 }
 const health = await json("/api/health");
 assert.equal(health.data.service, "patok");

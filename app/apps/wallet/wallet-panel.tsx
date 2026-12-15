@@ -1,18 +1,11 @@
 "use client";
 
-import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
-import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
-import { useMemo, useState } from "react";
-import type { PrivyClientConfig } from "@privy-io/react-auth";
+import { useState } from "react";
+import { useWalletSession } from "./wallet-provider";
 
-function WalletAccount() {
-  const { ready, authenticated, user, login, logout } = usePrivy();
+export function WalletPanel() {
+  const { configured, ready, authenticated, address, login, logout } = useWalletSession();
   const [notice, setNotice] = useState("");
-  const account = user?.linkedAccounts.find((candidate) =>
-    candidate.type === "wallet" && candidate.chainType === "solana" &&
-    candidate.walletClientType === "privy" && "walletIndex" in candidate && candidate.walletIndex === 0
-  );
-  const address = account && "address" in account ? account.address : undefined;
 
   async function copy(text: string, message: string) {
     try {
@@ -23,6 +16,7 @@ function WalletAccount() {
     }
   }
 
+  if (!configured) return <p role="status">Wallet sign-in is unavailable on this deployment.</p>;
   if (!ready) return <p role="status">Loading wallet…</p>;
   if (!authenticated) return (
     <>
@@ -51,27 +45,4 @@ function WalletAccount() {
       <p role="status">{notice}</p>
     </>
   );
-}
-
-export function WalletPanel({ appId, clientId }: { appId: string; clientId?: string }) {
-  const config = useMemo<PrivyClientConfig>(() => {
-    const query = `?privyAppId=${encodeURIComponent(appId)}`;
-    return {
-      loginMethods: ["google", "email"],
-      embeddedWallets: { solana: { createOnLogin: "users-without-wallets" } },
-      externalWallets: { walletConnect: { enabled: false } },
-      appearance: { theme: "light", accentColor: "#00753A", walletChainType: "solana-only" },
-      solana: { rpcs: {
-        "solana:mainnet": {
-          rpc: createSolanaRpc(`https://solana-mainnet.rpc.privy.systems${query}`),
-          rpcSubscriptions: createSolanaRpcSubscriptions(`wss://solana-mainnet.rpc.privy.systems${query}`),
-          blockExplorerUrl: "https://explorer.solana.com",
-        },
-      } },
-    };
-  }, [appId]);
-
-  return <PrivyProvider appId={appId} clientId={clientId || undefined} config={config}>
-    <WalletAccount />
-  </PrivyProvider>;
 }

@@ -1,9 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export default function Home() {
   return (
     <div className="landing">
-      <header className="landing-header"><Link className="brand" href="/">PATOK</Link></header>
+      <header className="landing-header"><Link className="brand workspace-identity" href="/"><Image className="workspace-logo" src="/icon.png" alt="" width={36} height={36} /> PATOK</Link></header>
       <main className="landing-main">
         <section className="hero">
           <div>

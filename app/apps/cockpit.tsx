@@ -12,9 +12,14 @@ import type { MarketSnapshot } from "@/lib/server/market-service";
 import type { ReviewDto } from "@/lib/server/review-service";
 import type { buildReviewOpenUiProgram } from "@/lib/openui/program";
 
-type Tab = "market" | "review" | "receipts";
+import { AgentSetup, PatokMark, WorkspaceOverview, WorkspaceSignIn } from "./workspace-overview";
+import { useWalletSession } from "./wallet/wallet-provider";
+
+type Tab = "overview" | "market" | "review" | "agents" | "receipts";
 const menus: Array<{ tab: Tab; label: string; icon: string }> = [
-  { tab: "market", label: "Overview", icon: "↗" },
+  { tab: "overview", label: "Overview", icon: "▦" },
+  { tab: "market", label: "Market", icon: "↗" },
+  { tab: "agents", label: "Agents", icon: "⌘" },
   { tab: "review", label: "Review Quote", icon: "⇄" },
   { tab: "receipts", label: "Receipts", icon: "▤" },
 ];
@@ -32,6 +37,8 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
   initialReview?: string;
   initialTab: Tab;
 }) {
+  const { ready, authenticated, address, logout } = useWalletSession();
+  const [signOutError, setSignOutError] = useState(false);
   const [tab, setTab] = useState<Tab>(initialReview ? "review" : initialTab);
   const [asset, setAsset] = useState(initialAsset);
   const [range, setRange] = useState(initialRange);
@@ -127,12 +134,13 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
     }
   }
 
+  if (tab === "overview" && ready && !authenticated) return <WorkspaceSignIn />;
+
   return <div className="app-page">
     <a className="workspace-skip" href="#workspace-content">Skip to content</a>
     <aside className="workspace-sidebar">
       <div className="workspace-brand">
-        <Link className="brand" href="/">PATOK</Link>
-        <span>Solana workspace</span>
+        <Link className="brand workspace-identity" href="/"><PatokMark /> PATOK</Link>
       </div>
       <nav className="rail" aria-label="Workspace navigation">
         {menus.map(({ tab: item, label, icon }) => (
@@ -145,12 +153,17 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
       <div className="workspace-sidebar-footer">
         <span className="chip">Read-only</span>
         <Link className="workspace-connect" href="/apps/wallet">Wallet</Link>
-        <Link className="workspace-connect" href="/#connect">Connect agent <span aria-hidden="true">↗</span></Link>
+        {authenticated ? <>
+          {address && <span className="workspace-account-address">{address.slice(0, 4)}…{address.slice(-4)}</span>}
+          <button className="workspace-connect workspace-text-button" type="button"
+            onClick={() => void logout().then(() => setTab("overview")).catch(() => setSignOutError(true))}>Sign out</button>
+          {signOutError && <p role="alert">Sign-out failed. Try again.</p>}
+        </> : <button className="workspace-connect workspace-text-button" type="button" onClick={() => setTab("overview")}>Sign in</button>}
       </div>
     </aside>
     <header className="app-topbar">
       <div className="app-topbar-inner">
-        <Link className="brand" href="/">PATOK</Link>
+        <Link className="brand workspace-identity" href="/"><PatokMark /> PATOK</Link>
         <div className="app-topbar-actions">
           <Link className="link" href="/apps/wallet">Wallet</Link>
           <Link className="link" href="/#connect">Connect agent <span aria-hidden="true">↗</span></Link>
@@ -159,6 +172,10 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
     </header>
     <main className="app-main" id="workspace-content" tabIndex={-1}>
         <div className="view">
+          {tab === "overview" && (ready && authenticated
+            ? <WorkspaceOverview review={review} onReview={() => setTab("review")} onAgents={() => setTab("agents")} />
+            : <p role="status">Loading your workspace…</p>)}
+          {tab === "agents" && <AgentSetup />}
           {tab === "market" && <MarketView snapshot={market?.asset === asset && market.range === range ? market : null}
             range={range} asset={asset} loading={loading} error={marketError} onRetry={() => setRetry((n) => n + 1)}
             onRangeChange={setRange} onAssetChange={setAsset} onCreateReview={create} creating={busy === "create"} />}

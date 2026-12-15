@@ -57,7 +57,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
     async () => {
       const menu = {
-        market: `${baseUrl}/apps`,
+        market: `${baseUrl}/apps?tab=market`,
         reviewQuote: `${baseUrl}/apps?tab=review`,
         receipts: `${baseUrl}/apps?tab=receipts`,
         wallet: `${baseUrl}/apps/wallet`,

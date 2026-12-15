@@ -2,6 +2,8 @@
 
 Patok is a read-only Solana market and quote review app for browsers and MCP clients.
 
+The workspace at `/apps` opens with Privy sign-in for the personal Overview. Public market links use `/apps?tab=market`. The Overview shows the current wallet, MCP setup, and the latest quote review from the current browser session.
+
 - **Market** shows CoinGecko reference prices, SOL/JUP/USDC charts for 24H, 7D, and 30D, and trending Solana pools. The UI labels stale and unavailable sources.
 - **Review Quote** compares the minimum output of an indicative Jupiter SOL → USDC quote against a user-supplied minimum using atomic integers.
 - **Receipts** is an empty state for this read-only release. Patok never signs or submits transactions.
