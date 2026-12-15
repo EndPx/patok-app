@@ -190,7 +190,12 @@ export async function fetchJupiterV2Order(input: {
   fetchImpl?: typeof fetch;
   now?: number;
 }): Promise<BrokerageJupiterOrder> {
-  const parsed = assertCanonicalBrokeragePair(input.pair.input.mint, input.pair.output.mint);
+  let parsed: BrokeragePair;
+  try {
+    parsed = assertCanonicalBrokeragePair(input.pair.input.mint, input.pair.output.mint);
+  } catch {
+    throw new BrokerageError("ASSET_NOT_ALLOWED", 422);
+  }
   if (parsed.direction !== input.pair.direction) {
     throw new BrokerageError("ASSET_NOT_ALLOWED", 422);
   }
