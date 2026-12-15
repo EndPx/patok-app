@@ -1,5 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { buildMarketOpenUiProgram } from "@/lib/openui/market-program";
+import { buildReviewOpenUiProgram } from "@/lib/openui/program";
+import { patokAppMeta, registerPatokAppResource } from "./mcp-app-resource";
 import { ASSETS, SWAP_PAIR } from "@/lib/domain/assets";
 import { parseDecimalToAtomic } from "@/lib/domain/atomic";
 import { assetSymbolSchema, rangeSchema } from "@/lib/domain/schemas";
@@ -69,9 +73,11 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "market_view",
     {
+      _meta: patokAppMeta,
       title: "Patok market view",
       description:
         "Get SOL, JUP and USDC prices, 24-hour changes, a 24h/7d/30d chart, and trending Solana pools. Data by CoinGecko API.",
@@ -98,6 +104,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
           ...filtered,
           requestedAssets: assets,
           chartAsset,
+          openUi: buildMarketOpenUiProgram(snapshot),
           viewUrl: `${baseUrl}/apps?asset=${chartAsset}&range=${range}`,
         };
         const priceLines = filtered.assets.map(
@@ -130,9 +137,11 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "prepare_swap",
     {
+      _meta: patokAppMeta,
       title: "Patok prepare swap review",
       description:
         "Get an indicative Jupiter SOL to USDC quote, compare its minimum output with the user's minimum using atomic integers, and return a review ID and browser link.",
@@ -164,6 +173,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
         const structured = {
           review,
           reviewId: review.id,
+          openUi: buildReviewOpenUiProgram(review),
           reviewUrl: `${baseUrl}${review.viewUrl}`,
           note: "Indicative quote for review only.",
         };
@@ -177,9 +187,11 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "refresh_swap_quote",
     {
+      _meta: patokAppMeta,
       title: "Patok refresh swap quote",
       description:
         "Refresh a Jupiter quote with the same pair, amount, and minimum. Return both revisions, the minimum-output delta, and the decision. Supply minOutUsdc only when the user explicitly changes their minimum.",
@@ -204,6 +216,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
         const structured = {
           review,
           reviewId: review.id,
+          openUi: buildReviewOpenUiProgram(review),
           reviewUrl: `${baseUrl}${review.viewUrl}`,
           note: "Indicative quote for review only.",
         };
@@ -217,9 +230,11 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_swap_review",
     {
+      _meta: patokAppMeta,
       title: "Patok read swap review",
       description:
         "Retrieve an indicative swap review by ID, including revisions, minimum-output delta, decision, sources and timestamps.",
@@ -241,6 +256,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
           structuredContent: {
             review,
             reviewId: review.id,
+            openUi: buildReviewOpenUiProgram(review),
             reviewUrl: `${baseUrl}${review.viewUrl}`,
           } as unknown as Record<string, unknown>,
         };
@@ -271,5 +287,6 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
+  registerPatokAppResource(server);
   return server;
 }

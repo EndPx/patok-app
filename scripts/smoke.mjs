@@ -32,6 +32,18 @@ try {
   for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review", "wallet_view"]) {
     assert.ok(names.includes(name), name);
   }
+  const requireMcpApp = process.env.SMOKE_REQUIRE_MCP_APP === "1";
+  if (requireMcpApp) {
+    const uri = tools.find(({ name }) => name === "market_view")._meta?.ui?.resourceUri;
+    assert.match(uri ?? "", /^ui:\/\/patok\//);
+    for (const name of ["prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
+      assert.equal(tools.find((tool) => tool.name === name)._meta?.ui?.resourceUri, uri);
+    }
+    const resource = (await client.readResource({ uri })).contents[0];
+    assert.equal(resource.mimeType, "text/html;profile=mcp-app");
+    assert.match(resource.text, /<!doctype html>/i);
+    assert.match(resource.text, /data-openui-component/);
+  }
   const home = await client.callTool({ name: "patok_home", arguments: {} });
   assert.ok(!home.isError && home.structuredContent?.receipts);
   assert.equal(new URL(home.structuredContent.wallet).pathname, "/apps/wallet");
@@ -49,6 +61,7 @@ try {
   const view = await client.callTool({ name: "market_view", arguments: { chartAsset: "SOL", range: "7d" } });
   assert.ok(!view.isError, JSON.stringify(view.content));
   assert.equal(new URL(view.structuredContent.viewUrl).pathname, "/apps");
+  if (requireMcpApp) assert.match(view.structuredContent.openUi.program, /^root = MarketCard\(/);
   console.log("MCP", { tools: names, chartPoints: view.structuredContent.chart.points.length,
     viewUrl: view.structuredContent.viewUrl, degraded: view.structuredContent.degraded });
   const quote = await client.callTool({ name: "prepare_swap", arguments: { amountSol: "0.1", minOutUsdc: "5.45" } });
@@ -56,6 +69,7 @@ try {
     console.log("Jupiter unavailable", quote.content);
   } else {
     const { review } = quote.structuredContent;
+    if (requireMcpApp) assert.match(quote.structuredContent.openUi.program, /^root = ProofCard\(/);
     assert.match(review.latest.quote.otherAmountThresholdAtomic, /^\d+$/);
     assert.equal(review.policy.minOutAtomic, "5450000");
     console.log("Jupiter", { revision: review.latest.revision, status: review.latest.decision.status,

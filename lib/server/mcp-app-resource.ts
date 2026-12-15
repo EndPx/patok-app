@@ -1,0 +1,26 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+
+const resourceUri = "ui://patok/openui-v1.html";
+
+export const patokAppMeta = {
+  ui: { resourceUri },
+};
+
+export function registerPatokAppResource(server: McpServer) {
+  registerAppResource(
+    server,
+    "Patok market and quote cards",
+    resourceUri,
+    { mimeType: RESOURCE_MIME_TYPE },
+    async () => ({
+      contents: [{
+        uri: resourceUri,
+        mimeType: RESOURCE_MIME_TYPE,
+        text: await readFile(join(process.cwd(), "dist/patok-mcp-app.html"), "utf8"),
+      }],
+    }),
+  );
+}
