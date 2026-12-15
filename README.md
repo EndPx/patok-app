@@ -12,10 +12,19 @@ Use Node.js 24 and npm.
 
 ```sh
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The environment variables in `.env.example` are optional for the public provider tiers. Set provider keys as server-side environment variables to use an authenticated tier.
+Open http://localhost:3000. The environment variables in `.env.example` are optional for the public provider tiers. On Vercel, set `COINGECKO_API_KEY` and `COINGECKO_API_PLAN` in the Patok project environment, then redeploy. Use `demo` with a Demo key or `pro` with a Pro key. Keep keys server-side. Trending pools require a key with access to CoinGecko Onchain.
+
+## How CoinGecko is used
+
+Patok uses `/simple/price` for reference prices and 24-hour changes, and `/coins/{id}/market_chart` for sampled 24H, 7D and 30D charts. The watchlist covers SOL, JUP and USDC. The trending-pools card uses `/onchain/networks/solana/trending_pools` and shows an unavailable state if the provider rejects the request.
+
+## How Solana is used
+
+The network card reads finalized epoch, slot and block height from Solana mainnet via [`getEpochInfo`](https://solana.com/docs/rpc/http/getepochinfo). Pool rankings come from CoinGecko Onchain. Jupiter returns an indicative SOL to USDC quote, whose integer minimum is compared against the user limit. Patok never signs or broadcasts transactions.
 
 ## Connect an agent
 
@@ -39,3 +48,5 @@ npm run smoke -- http://localhost:3000
 Set `SMOKE_REQUIRE_LIVE=1` to require fresh market price and chart data plus a valid Jupiter quote. The default smoke reports real upstream failures and checks that the app and MCP still respond.
 
 Market data by [CoinGecko API](https://www.coingecko.com/en/api). Indicative quote data by [Jupiter Swap V2](https://developers.jup.ag/docs/api-reference/swap/order).
+
+Visual references: [Neon Block by serafimcloud](https://21st.dev/@serafimcloud/themes/neon-block) and [Market Snapshot by Savva Sicevs / ssych ui](https://mcp.21st.dev/@ssychui/components/market-snapshot) (upstream listing: MIT). Patok implements its chart with its own React and SVG code.

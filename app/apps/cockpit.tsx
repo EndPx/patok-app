@@ -14,7 +14,7 @@ import type { buildReviewOpenUiProgram } from "@/lib/openui/program";
 
 type Tab = "market" | "review" | "receipts";
 const menus: Array<{ tab: Tab; label: string; icon: string }> = [
-  { tab: "market", label: "Market", icon: "↗" },
+  { tab: "market", label: "Overview", icon: "↗" },
   { tab: "review", label: "Review Quote", icon: "⇄" },
   { tab: "receipts", label: "Receipts", icon: "▤" },
 ];
@@ -129,12 +129,12 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
 
   return <div className="app-page">
     <header className="app-topbar"><div className="app-topbar-inner">
-      <Link className="brand" href="/">PATOK</Link>
-      <Link className="link" href="/#connect">Connect your agent ↗</Link>
+      <div className="app-brand"><Link className="brand" href="/">PATOK</Link><span>Solana workspace</span></div>
+      <div className="app-topbar-right"><span className="chip market-mode">Read-only</span><Link className="link" href="/#connect">Connect agent ↗</Link></div>
     </div></header>
     <main className="app-main">
       <div className="patok-panel">
-        <nav className="rail" aria-label="Patok menu">
+        <nav className="rail" aria-label="Workspace navigation">
           {menus.map(({ tab: item, label, icon }) => <button key={item} className="rail-item"
             type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>
             <span aria-hidden="true">{icon}</span> {label}

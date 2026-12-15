@@ -206,14 +206,14 @@ export function ReviewView({
   if (previous) {
     markers.push({
       key: "prev",
-      label: `Lalu ${usdc(previous.quote.otherAmountThresholdAtomic, 2)}`,
+      label: `Previous ${usdc(previous.quote.otherAmountThresholdAtomic, 2)}`,
       value: Number(previous.quote.otherAmountThresholdAtomic) / 1e6,
       cls: "prev",
     });
   }
   markers.push({
     key: "latest",
-    label: `Kini ${usdc(threshold, 2)}`,
+    label: `Latest ${usdc(threshold, 2)}`,
     value: Number(threshold) / 1e6,
     cls: "latest",
   });
@@ -259,29 +259,18 @@ export function ReviewView({
         </div>
       ) : null}
 
-      <div className="instruction-card" aria-label="Review instructions">
-        <div className="instruction-cell">
-          <span>Pair &amp; requested amount</span>
-          <strong>SOL → USDC</strong>
-          <small className="mono">
-            {formatInputDecimal(review.amountSol)} SOL · {review.amountAtomic} lamports
-          </small>
+      <section className="quote-overview overview-card" aria-label="Current quote">
+        <div className="quote-pair">
+          <div><span>From</span><strong>{formatInputDecimal(review.amountSol)} SOL</strong></div>
+          <span aria-hidden="true" className="quote-direction">→</span>
+          <div><span>Receive estimate</span><strong>{usdc(latest.quote.outAmountAtomic)} USDC</strong></div>
         </div>
-        <div className="instruction-cell">
-          <span>Your minimum</span>
-          <strong className="mono">{review.policy.minOutUsdc} USDC</strong>
-          <small className="mono">
-            Minimum v{review.policy.version} · {review.policy.minOutAtomic} atomic
-          </small>
-        </div>
-        <div className="instruction-cell">
-          <span>Review</span>
-          <strong className="mono" title={review.id}>
-            {shortReviewId(review.id)}
-          </strong>
-          <small>{review.revisionCount} revisions · freshness window {review.freshnessWindowSeconds} sec</small>
-        </div>
-      </div>
+        <dl className="quote-limits">
+          <div><dt>Quoted minimum</dt><dd>{usdc(latest.quote.otherAmountThresholdAtomic)} USDC</dd></div>
+          <div><dt>Your minimum</dt><dd>{review.policy.minOutUsdc} USDC</dd></div>
+          <div><dt>Quote status</dt><dd className={status === "meets_minimum" ? "watch-up" : "quote-warning"}>{statusLabel(status)}</dd></div>
+        </dl>
+      </section>
 
       <div className={`revision-grid${previous ? "" : " single"}`}>
         {previous ? (

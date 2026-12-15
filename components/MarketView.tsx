@@ -15,6 +15,7 @@ import {
   shortAddress,
   wibShortDateTime,
 } from "@/lib/client/format";
+import { SolanaNetwork } from "./SolanaNetwork";
 import { PriceChart } from "./PriceChart";
 
 export type CreateReviewValues = {
@@ -108,17 +109,15 @@ export function MarketView({
     setFormError(null);
   }
 
-  const warnings = snapshot?.warnings ?? [];
+  const warnings = snapshot?.warnings.filter((warning) => !warning.includes("trending pools")) ?? [];
 
   return (
     <div>
       <div className="view-head">
         <div>
-          <h2 className="view-title" tabIndex={-1}>
-            Solana market
-          </h2>
+          <h1 className="view-title" tabIndex={-1}>Market overview</h1>
           <p className="view-sub">
-            Reference prices, CoinGecko charts, and Solana liquidity pools.
+            Track Solana assets and compare an indicative swap quote with your minimum.
           </p>
         </div>
         <span className="attribution">
@@ -150,31 +149,7 @@ export function MarketView({
 
       <div className="market-grid">
         <div>
-          <div className="token-tabs" role="group" aria-label="Pilih aset pasar">
-            {ASSET_ORDER.map((symbol) => {
-              const item = snapshot?.assets.find((a) => a.symbol === symbol);
-              return (
-                <button
-                  key={symbol}
-                  type="button"
-                  className="token-tab"
-                  aria-pressed={asset === symbol}
-                  onClick={() => onAssetChange(symbol)}
-                >
-                  <span className="token-tab-symbol">
-                    {symbol}
-                    <span className="muted" style={{ fontWeight: 400 }}>
-                      {ASSETS[symbol].name}
-                    </span>
-                  </span>
-                  <span className="token-tab-price">
-                    {loading && !item ? "loading…" : fmtPriceUsd(item?.priceUsd)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
+          <section className="overview-card snapshot-card" aria-label="Market snapshot">
           <div className="price-head">
             <div className="price-block">
               <div className="price-id">
@@ -243,6 +218,7 @@ export function MarketView({
             onRetry={onRetry}
           />
 
+          </section>
           <section className="swap-card" aria-labelledby="swap-card-title">
             <div className="swap-card-head">
               <h3 id="swap-card-title">Review SOL → USDC</h3>
@@ -342,7 +318,25 @@ export function MarketView({
           </section>
         </div>
 
-        <aside className="pools-panel" aria-labelledby="pools-title">
+        <aside className="overview-aside" aria-label="Solana market details">
+          <section className="overview-card watchlist" aria-labelledby="watchlist-title">
+            <h3 id="watchlist-title">Watchlist</h3>
+            {ASSET_ORDER.map((symbol) => {
+              const item = snapshot?.assets.find((entry) => entry.symbol === symbol);
+              return <button key={symbol} type="button" className="watch-row"
+                aria-pressed={asset === symbol} onClick={() => onAssetChange(symbol)}>
+                <span className="asset-icon" aria-hidden="true">{symbol === "SOL" ? "≋" : symbol === "USDC" ? "$" : "J"}</span>
+                <span><strong>{symbol}</strong><small>{ASSETS[symbol].name}</small></span>
+                <span className="watch-value"><strong>{fmtPriceUsd(item?.priceUsd)}</strong>
+                  <small className={(item?.change24hPct ?? 0) > 0 ? "watch-up" : undefined}>
+                    {fmtChangePct(item?.change24hPct)} · 24H
+                  </small>
+                </span>
+              </button>;
+            })}
+          </section>
+          <SolanaNetwork />
+          <section className="pools-panel" aria-labelledby="pools-title">
           <div className="pools-head">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <h3 id="pools-title">Solana on-chain trending pools</h3>
@@ -351,7 +345,7 @@ export function MarketView({
             <p>
               Trending Solana pools from CoinGecko Onchain.
               {" "}
-              {snapshot?.trending.stale ? (
+              {snapshot?.trending.stale && snapshot.trending.pools.length > 0 ? (
                 <span className="stale-tag">cache / stale</span>
               ) : snapshot?.trending.fetchedAt ? (
                 `Updated ${wibShortDateTime(snapshot.trending.fetchedAt)}`
@@ -410,7 +404,7 @@ export function MarketView({
               <div className="pools-foot">
                 {snapshot.trending.error ? (
                   <div className="banner banner-error" style={{ marginBottom: 8 }}>
-                    <span>Cache lama dipakai: {snapshot.trending.error}</span>
+                    <span>Showing cached pools: {snapshot.trending.error}</span>
                   </div>
                 ) : null}
                 Source: {snapshot.trending.source} · {snapshot.trending.pools.length} pools from the provider response
@@ -428,7 +422,7 @@ export function MarketView({
                 <>
                   <strong>Trending pools unavailable.</strong>
                   <br />
-                  {snapshot?.trending.error ?? "CoinGecko Onchain returned no pool data."}
+                  {snapshot?.trending.error ? "CoinGecko Onchain is unavailable." : "CoinGecko Onchain returned no pool data."}
                   <div style={{ marginTop: 10 }}>
                     <button type="button" className="btn btn-sm" onClick={onRetry}>
                       Retry
@@ -438,6 +432,7 @@ export function MarketView({
               )}
             </div>
           )}
+          </section>
         </aside>
       </div>
     </div>

@@ -7,7 +7,7 @@ import {
 import { fetchJson, ProviderError } from "./http";
 
 const SIMPLE_PATH = "/simple/price?ids=solana,jupiter-exchange-solana,usd-coin&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true";
-const TRENDING_URL = "https://api.coingecko.com/api/v3/onchain/networks/solana/trending_pools?page=1";
+const TRENDING_PATH = "/onchain/networks/solana/trending_pools?page=1";
 
 function cgBaseUrl(): string {
   const plan = (process.env.COINGECKO_API_PLAN ?? "demo").toLowerCase();
@@ -131,7 +131,7 @@ function numberFromString(value: string | null | undefined): number | null {
 }
 
 export async function fetchTrendingPools(): Promise<TrendingSnapshot> {
-  const raw = await fetchJson(TRENDING_URL, {
+  const raw = await fetchJson(`${cgBaseUrl()}${TRENDING_PATH}`, {
     label: "CoinGecko onchain trending_pools",
     headers: cgHeaders(),
   });
