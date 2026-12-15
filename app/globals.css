@@ -20,6 +20,7 @@
   --sidebar: hsl(150 100% 12%);
   --sidebar-accent: hsl(150 100% 18%);
   --sidebar-primary: var(--chart-3);
+  --sidebar-border: hsl(0 0% 0%);
   --radius-panel: 12px;
   --radius-control: 0px;
   --font-sans: "Montserrat Variable", system-ui, sans-serif;
@@ -2231,7 +2232,13 @@ details.disclosure > summary:hover {
 .app-brand > span { color: var(--muted); border-left: 1px solid var(--separator); padding-left: 16px; font-size: 12px; }
 .app-topbar-right .link { font-size: 13px; }
 .patok-panel { grid-template-columns: 182px minmax(0, 1fr); background: var(--canvas); }
-.rail { background: var(--sidebar); padding: 16px 12px; }
+.rail {
+  margin: 12px 0 12px 12px;
+  padding: 16px 12px;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-panel);
+  background: var(--sidebar);
+}
 .rail-item { color: white; }
 .rail-item:hover, .rail-item[aria-pressed="true"] {
   color: white;
@@ -2248,7 +2255,7 @@ details.disclosure > summary:hover {
 .view-title { font-size: clamp(25px, 4vw, 37px); line-height: 1.1; letter-spacing: -0.04em; }
 .view-sub { font-size: 14px; margin-top: 8px; }
 .market-grid { grid-template-columns: minmax(0, 2fr) minmax(244px, 0.92fr); gap: 16px; }
-.overview-aside { display: grid; min-width: 0; gap: 16px; }
+.overview-main, .overview-aside { display: grid; min-width: 0; gap: 16px; }
 .overview-card, .app-page .swap-card, .app-page .pools-panel {
   min-width: 0;
   background: var(--panel);
@@ -2312,7 +2319,7 @@ details.disclosure > summary:hover {
   .app-topbar-inner { min-height: 52px; padding-inline: 14px; }
   .app-brand > span, .market-mode { display: none; }
   .patok-panel, .overview-aside { grid-template-columns: minmax(0, 1fr); }
-  .rail { flex-direction: row; overflow-x: auto; padding: 6px; }
+  .rail { flex-direction: row; overflow-x: auto; margin: 8px 8px 0; padding: 6px; }
   .rail-item { min-width: 0; flex: 1; padding-inline: 5px; justify-content: center; white-space: nowrap; }
   .view { padding: 14px 10px; }
 }

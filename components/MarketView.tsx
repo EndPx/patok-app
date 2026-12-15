@@ -149,7 +149,7 @@ export function MarketView({
       ) : null}
 
       <div className="market-grid">
-        <div>
+        <div className="overview-main">
           <section className="overview-card snapshot-card" aria-label="Market snapshot">
           <div className="price-head">
             <div className="price-block">
