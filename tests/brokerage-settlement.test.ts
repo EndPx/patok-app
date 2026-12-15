@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { generateKeyPairSync, sign as edSign } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign as edSign } from "node:crypto";
 import {
   address,
   appendTransactionMessageInstruction,
@@ -19,6 +19,7 @@ import {
   assertAuthorizationWallet,
   assertOrderStillValid,
   createSigningAuthorization,
+  isSigningAuthorization,
   readSigningAuthorization,
   type SigningAuthorization,
 } from "../lib/server/brokerage/authorization";
@@ -124,6 +125,15 @@ async function captureError(promise: Promise<unknown>): Promise<unknown> {
     return error;
   }
   throw new Error("Expected promise to reject.");
+}
+
+function captureSyncError(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("Expected function to throw.");
 }
 
 function expectTransactionError(error: unknown, code: string): void {
@@ -300,6 +310,7 @@ function authInput(overrides: Partial<AuthorizationPayload> = {}): Authorization
     ),
     orderExpiresAt: new Date(NOW + 60_000).toISOString(),
     lastValidBlockHeight: "150",
+    maximumNetworkFeeLamports: "100000",
     maximumWalletNativeDebitLamportsRaw: "2000000000",
     ...overrides,
   };
@@ -318,6 +329,8 @@ describe("brokerage signing authorization and expiry", () => {
       version: 1,
       walletAddress: wallet.address,
       messageFingerprint: authInput().messageFingerprint,
+      maximumNetworkFeeLamports: "100000",
+      maximumWalletNativeDebitLamportsRaw: "2000000000",
     });
     expect(() => assertAuthorizationWallet(auth, wallet.address)).not.toThrow();
     expect(() => assertOrderStillValid(auth, 150n, NOW)).not.toThrow();
@@ -364,6 +377,115 @@ describe("brokerage signing authorization and expiry", () => {
         expectBrokerageError(error, "ORDER_EXPIRED", 409);
       }
     }
+  });
+
+  it("caps authorization lifetime at the shorter of order expiry and maximum TTL", () => {
+    const orderBound = issueAuthorization({
+      orderExpiresAt: new Date(NOW + 60_000).toISOString(),
+    });
+    expect(orderBound.expiresAt).toBe(NOW + 60_000);
+
+    const ttlBound = issueAuthorization({
+      orderExpiresAt: new Date(NOW + 10 * 60_000).toISOString(),
+    });
+    expect(ttlBound.expiresAt).toBe(NOW + 5 * 60_000);
+
+    for (const auth of [orderBound, ttlBound]) {
+      expect(() => assertOrderStillValid(auth, 100n, auth.expiresAt - 1)).not.toThrow();
+      expectBrokerageError(
+        captureSyncError(() => assertOrderStillValid(auth, 100n, auth.expiresAt)),
+        "ORDER_EXPIRED",
+        409,
+      );
+    }
+  });
+
+  it("rejects non-canonical SOL/USDC pairs and mismatched decimals at authorization creation", () => {
+    const invalidPairs = [
+      { inputMint: ASSETS.JUP.mint, outputMint: USDC_MINT },
+      { inputMint: SOL_MINT, outputMint: ASSETS.JUP.mint },
+      { inputMint: SOL_MINT, outputMint: SOL_MINT },
+      { inputMint: SOL_MINT, outputMint: USDC_MINT, inputDecimals: 6 },
+      { inputMint: SOL_MINT, outputMint: USDC_MINT, outputDecimals: 9 },
+    ];
+    for (const overrides of invalidPairs) {
+      expectBrokerageError(
+        captureSyncError(() => createSigningAuthorization(authInput(overrides), SIGNING_SECRET, NOW)),
+        "TRANSACTION_MISMATCH",
+        409,
+      );
+    }
+
+    const validShape = {
+      ...authInput(),
+      kind: "patok-brokerage-signing" as const,
+      version: 1 as const,
+      createdAt: NOW,
+      expiresAt: NOW + 60_000,
+    };
+    expect(isSigningAuthorization(validShape)).toBe(true);
+    expect(isSigningAuthorization({ ...validShape, inputMint: ASSETS.JUP.mint })).toBe(false);
+    expect(isSigningAuthorization({ ...validShape, inputMint: USDC_MINT, outputMint: SOL_MINT })).toBe(false);
+    expect(
+      isSigningAuthorization({
+        ...validShape,
+        inputMint: USDC_MINT,
+        outputMint: SOL_MINT,
+        inputDecimals: 6,
+        outputDecimals: 9,
+      }),
+    ).toBe(true);
+    const { maximumNetworkFeeLamports: _missing, ...withoutNetworkFeeCap } = validShape;
+    expect(isSigningAuthorization(withoutNetworkFeeCap)).toBe(false);
+    expect(isSigningAuthorization({ ...validShape, inputDecimals: 6 })).toBe(false);
+
+    // Fail closed for a signed legacy token that lacks the separate network-fee cap.
+    const legacyPayload = Buffer.from(JSON.stringify(withoutNetworkFeeCap), "utf8").toString("base64url");
+    const legacySignature = createHmac("sha256", SIGNING_SECRET)
+      .update(legacyPayload, "utf8")
+      .digest("base64url");
+    expectBrokerageError(
+      captureSyncError(() =>
+        readSigningAuthorization(`${legacyPayload}.${legacySignature}`, SIGNING_SECRET, NOW),
+      ),
+      "TRANSACTION_MISMATCH",
+      409,
+    );
+  });
+
+  it("requires separate positive canonical fee caps with native debit cap covering network fee", () => {
+    const invalidCaps = [
+      { maximumNetworkFeeLamports: "0" },
+      { maximumNetworkFeeLamports: "01" },
+      { maximumNetworkFeeLamports: "-1" },
+      { maximumNetworkFeeLamports: "1.5" },
+      { maximumNetworkFeeLamports: "18446744073709551616" },
+      { maximumNetworkFeeLamports: "2000000001" },
+      { maximumWalletNativeDebitLamportsRaw: "0" },
+      { maximumNetworkFeeLamports: "100000", maximumWalletNativeDebitLamportsRaw: "99999" },
+      { maximumNetworkFeeLamports: undefined as unknown as string },
+    ];
+    for (const overrides of invalidCaps) {
+      expectBrokerageError(
+        captureSyncError(() => createSigningAuthorization(authInput(overrides), SIGNING_SECRET, NOW)),
+        "TRANSACTION_MISMATCH",
+        409,
+      );
+    }
+
+    const distinct = issueAuthorization({
+      maximumNetworkFeeLamports: "5000",
+      maximumWalletNativeDebitLamportsRaw: "9000000",
+    });
+    expect(distinct.maximumNetworkFeeLamports).toBe("5000");
+    expect(distinct.maximumWalletNativeDebitLamportsRaw).toBe("9000000");
+
+    const equal = issueAuthorization({
+      maximumNetworkFeeLamports: "5000",
+      maximumWalletNativeDebitLamportsRaw: "5000",
+    });
+    expect(equal.maximumNetworkFeeLamports).toBe("5000");
+    expect(equal.maximumWalletNativeDebitLamportsRaw).toBe("5000");
   });
 });
 
@@ -1160,6 +1282,60 @@ describe("brokerage finalized reconciliation", () => {
   });
 });
 
+describe("brokerage execution ledger cost-cap contract", () => {
+  it("stores both caps separately and rejects malformed or inverted bounds", async () => {
+    const ledger = new MemoryExecutionLedger({ now: () => NOW });
+    const baseClaim = {
+      ownerUserId: "did:privy:testuser123",
+      walletAddress: wallet.address,
+      quoteId: "quote-ledger-caps",
+      providerRequestId: "req-ledger-caps",
+      signature: "4".repeat(88),
+      messageFingerprint: "A".repeat(43),
+      inputMint: SOL_MINT,
+      outputMint: USDC_MINT,
+      inputDecimals: 9,
+      outputDecimals: 6,
+      inputAmountRaw: "1000000000",
+      requiredMinimumOutputRaw: "145000000",
+      maximumNetworkFeeLamports: "5000",
+      maximumWalletNativeDebitLamportsRaw: "9000000",
+      orderExpiresAt: new Date(NOW + 60_000).toISOString(),
+      expiresAt: NOW + 60_000,
+    };
+    const claimed = await ledger.claim(baseClaim);
+    expect(claimed.claimed).toBe(true);
+    expect(claimed.record.maximumNetworkFeeLamports).toBe("5000");
+    expect(claimed.record.maximumWalletNativeDebitLamportsRaw).toBe("9000000");
+
+    const invalidBounds = [
+      { maximumNetworkFeeLamports: "0", maximumWalletNativeDebitLamportsRaw: "9000000" },
+      { maximumNetworkFeeLamports: "9000001", maximumWalletNativeDebitLamportsRaw: "9000000" },
+      { maximumNetworkFeeLamports: "5000", maximumWalletNativeDebitLamportsRaw: "0" },
+      { maximumNetworkFeeLamports: "5000", maximumWalletNativeDebitLamportsRaw: "4999" },
+      { maximumNetworkFeeLamports: "01", maximumWalletNativeDebitLamportsRaw: "9000000" },
+      {
+        maximumNetworkFeeLamports: "18446744073709551616",
+        maximumWalletNativeDebitLamportsRaw: "18446744073709551616",
+      },
+    ];
+    for (const [index, caps] of invalidBounds.entries()) {
+      const providerRequestId = `req-invalid-caps-${index}`;
+      const error = await captureError(
+        ledger.claim({
+          ...baseClaim,
+          ...caps,
+          providerRequestId,
+          signature: `${"4".repeat(86)}${index + 1}${index + 1}`,
+        }),
+      );
+      expect(error).toBeInstanceOf(ExecutionLedgerError);
+      expect((error as ExecutionLedgerError).code).toBe("INVALID_COST_CAPS");
+      await expect(ledger.get(providerRequestId)).resolves.toBeNull();
+    }
+  });
+});
+
 function executionFixture(options: {
   auth?: SigningAuthorization;
   signedTransaction?: string;
@@ -1201,13 +1377,60 @@ function executionFixture(options: {
 
 describe("brokerage single-submit execution", () => {
   it("rejects expired authorization before claiming the ledger or calling the provider", async () => {
-    const fixture = executionFixture({ now: () => NOW + 60_001 });
-    const error = await captureError(executeBrokerageOnce(fixture.input, fixture.deps));
-    expect(error).toBeInstanceOf(BrokerageNotSubmittedError);
-    expectBrokerageError((error as BrokerageNotSubmittedError).reason, "ORDER_EXPIRED", 409);
-    expect(fixture.provider).not.toHaveBeenCalled();
-    expect(fixture.reconcile).not.toHaveBeenCalled();
-    await expect(fixture.ledger.get("req-1")).resolves.toBeNull();
+    for (const now of [NOW + 60_000, NOW + 60_001]) {
+      const fixture = executionFixture({ now: () => now });
+      const error = await captureError(executeBrokerageOnce(fixture.input, fixture.deps));
+      expect(error).toBeInstanceOf(BrokerageNotSubmittedError);
+      expectBrokerageError((error as BrokerageNotSubmittedError).reason, "ORDER_EXPIRED", 409);
+      expect(fixture.provider).not.toHaveBeenCalled();
+      expect(fixture.reconcile).not.toHaveBeenCalled();
+      await expect(fixture.ledger.get("req-1")).resolves.toBeNull();
+    }
+  });
+
+  it("rejects invalid or inverted cost caps before claiming the ledger or calling the provider", async () => {
+    const validAuth = issueAuthorization({
+      maximumNetworkFeeLamports: "5000",
+      maximumWalletNativeDebitLamportsRaw: "9000000",
+    });
+    for (const overrides of [
+      { maximumNetworkFeeLamports: "0" },
+      { maximumNetworkFeeLamports: "9000001" },
+      { maximumWalletNativeDebitLamportsRaw: "4999" },
+      { maximumNetworkFeeLamports: "not-a-number" },
+    ]) {
+      const auth = { ...validAuth, ...overrides } as SigningAuthorization;
+      const fixture = executionFixture({ auth });
+      const error = await captureError(executeBrokerageOnce(fixture.input, fixture.deps));
+      expect(error).toBeInstanceOf(BrokerageNotSubmittedError);
+      expectBrokerageError((error as BrokerageNotSubmittedError).reason, "TRANSACTION_MISMATCH", 409);
+      expect(fixture.provider).not.toHaveBeenCalled();
+      expect(fixture.reconcile).not.toHaveBeenCalled();
+      await expect(fixture.ledger.get("req-1")).resolves.toBeNull();
+    }
+  });
+
+  it("passes distinct network-fee and wallet-native debit caps through ledger and reconciliation", async () => {
+    const signedTransaction = signedTransactionBase64(messageBytes, wallet);
+    const auth = issueAuthorization({
+      messageFingerprint: fingerprintTransactionMessage(signedTransaction),
+      maximumNetworkFeeLamports: "7000",
+      maximumWalletNativeDebitLamportsRaw: "900000000",
+    });
+    const fixture = executionFixture({ auth, signedTransaction });
+    const outcome = await executeBrokerageOnce(fixture.input, fixture.deps);
+    expect(outcome.status).toBe("PENDING");
+
+    const record = await fixture.ledger.get("req-1");
+    expect(record?.maximumNetworkFeeLamports).toBe("7000");
+    expect(record?.maximumWalletNativeDebitLamportsRaw).toBe("900000000");
+    expect(fixture.reconcile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        maximumNetworkFeeLamports: "7000",
+        maximumWalletNativeDebitLamportsRaw: "900000000",
+      }),
+    );
+    expect(fixture.provider).toHaveBeenCalledTimes(1);
   });
 
   it("rejects expired block height before claiming the ledger or calling the provider", async () => {

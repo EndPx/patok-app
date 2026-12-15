@@ -86,10 +86,25 @@ export interface ExecutionLedger {
 }
 
 export class ExecutionLedgerError extends Error {
-  constructor(readonly code: "WALLET_BINDING_MISMATCH" | "SIGNATURE_CONFLICT" | "NOT_FOUND") {
+  constructor(
+    readonly code:
+      | "WALLET_BINDING_MISMATCH"
+      | "SIGNATURE_CONFLICT"
+      | "NOT_FOUND"
+      | "INVALID_COST_CAPS",
+  ) {
     super(code);
     this.name = "ExecutionLedgerError";
   }
+}
+
+const MAX_U64 = (1n << 64n) - 1n;
+const POSITIVE_U64_RE = /^[1-9]\d{0,19}$/;
+
+function positiveU64(value: unknown): bigint | null {
+  if (typeof value !== "string" || value.length > 20 || !POSITIVE_U64_RE.test(value)) return null;
+  const parsed = BigInt(value);
+  return parsed <= MAX_U64 ? parsed : null;
 }
 
 /** Test implementation that mirrors the SQL unique constraints. */
@@ -103,6 +118,17 @@ export class MemoryExecutionLedger implements ExecutionLedger {
   }
 
   async claim(input: ClaimSubmissionInput): Promise<{ claimed: boolean; record: SubmissionRecord }> {
+    // Network fee and total wallet-native debit are independent signed caps;
+    // mirror the SQL check constraint so a malformed claim never persists.
+    const maximumNetworkFee = positiveU64(input.maximumNetworkFeeLamports);
+    const maximumWalletNativeDebit = positiveU64(input.maximumWalletNativeDebitLamportsRaw);
+    if (
+      maximumNetworkFee === null ||
+      maximumWalletNativeDebit === null ||
+      maximumWalletNativeDebit < maximumNetworkFee
+    ) {
+      throw new ExecutionLedgerError("INVALID_COST_CAPS");
+    }
     const existing = this.byRequestId.get(input.providerRequestId);
     if (existing) {
       if (existing.ownerUserId !== input.ownerUserId || existing.walletAddress !== input.walletAddress) {

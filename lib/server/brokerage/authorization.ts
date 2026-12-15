@@ -1,7 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isAddress } from "@solana/kit";
 import { BrokerageError } from "./errors";
-import { MAX_QUOTE_TTL_MS, MAX_SLIPPAGE_BPS } from "./pairs";
+import {
+  assertCanonicalBrokeragePair,
+  MAX_QUOTE_TTL_MS,
+  MAX_SLIPPAGE_BPS,
+  type BrokeragePair,
+} from "./pairs";
 
 const MAX_U64 = (1n << 64n) - 1n;
 const U64_RE = /^(?:0|[1-9]\d{0,19})$/;
@@ -32,6 +37,9 @@ export type SigningAuthorization = Readonly<{
   messageFingerprint: string;
   orderExpiresAt: string;
   lastValidBlockHeight: string | null;
+  /** Separate signed cap for the network fee only. */
+  maximumNetworkFeeLamports: string;
+  /** Separate signed cap for net wallet-native debit; must cover the network fee cap. */
   maximumWalletNativeDebitLamportsRaw: string;
   createdAt: number;
   expiresAt: number;
@@ -57,15 +65,27 @@ export function isSigningAuthorization(value: unknown): value is SigningAuthoriz
     typeof token.walletAddress !== "string" || !isAddress(token.walletAddress) ||
     typeof token.inputMint !== "string" || !isAddress(token.inputMint) ||
     typeof token.outputMint !== "string" || !isAddress(token.outputMint) ||
-    token.inputMint === token.outputMint ||
-    !Number.isInteger(token.inputDecimals) || (token.inputDecimals as number) < 0 || (token.inputDecimals as number) > 255 ||
-    !Number.isInteger(token.outputDecimals) || (token.outputDecimals as number) < 0 || (token.outputDecimals as number) > 255 ||
+    token.inputMint === token.outputMint
+  ) {
+    return false;
+  }
+  let pair: BrokeragePair;
+  try {
+    pair = assertCanonicalBrokeragePair(token.inputMint, token.outputMint);
+  } catch {
+    return false;
+  }
+  if (
+    token.inputDecimals !== pair.input.decimals ||
+    token.outputDecimals !== pair.output.decimals ||
     !u64(token.inputAmountRaw) || BigInt(token.inputAmountRaw) <= 0n ||
     !u64(token.userMinOutAtomic) || BigInt(token.userMinOutAtomic) <= 0n ||
     !u64(token.referenceOutAtomic) || BigInt(token.referenceOutAtomic) <= 0n ||
     !u64(token.effectiveFloorAtomic) || BigInt(token.effectiveFloorAtomic) <= 0n ||
     !u64(token.decodedMinimumOutputRaw) || BigInt(token.decodedMinimumOutputRaw) <= 0n ||
+    !u64(token.maximumNetworkFeeLamports) || BigInt(token.maximumNetworkFeeLamports) <= 0n ||
     !u64(token.maximumWalletNativeDebitLamportsRaw) || BigInt(token.maximumWalletNativeDebitLamportsRaw) <= 0n ||
+    BigInt(token.maximumWalletNativeDebitLamportsRaw) < BigInt(token.maximumNetworkFeeLamports) ||
     typeof token.providerRequestId !== "string" || token.providerRequestId.length === 0 || token.providerRequestId.length > 200 ||
     typeof token.messageFingerprint !== "string" || !FINGERPRINT_RE.test(token.messageFingerprint) ||
     typeof token.orderExpiresAt !== "string" || !Number.isFinite(Date.parse(token.orderExpiresAt)) ||
@@ -93,9 +113,6 @@ export function createSigningAuthorization(
   if (!Number.isFinite(orderExpires) || orderExpires <= now) {
     throw new BrokerageError("ORDER_EXPIRED", 409);
   }
-  if (BigInt(input.decodedMinimumOutputRaw) < BigInt(input.effectiveFloorAtomic)) {
-    throw new BrokerageError("TRANSACTION_MISMATCH", 409, "Decoded minimum is below the effective floor.");
-  }
   const token: SigningAuthorization = {
     ...input,
     kind: "patok-brokerage-signing",
@@ -104,6 +121,9 @@ export function createSigningAuthorization(
     expiresAt: Math.min(now + MAX_QUOTE_TTL_MS, orderExpires),
   };
   if (!isSigningAuthorization(token)) throw new BrokerageError("TRANSACTION_MISMATCH", 409);
+  if (BigInt(token.decodedMinimumOutputRaw) < BigInt(token.effectiveFloorAtomic)) {
+    throw new BrokerageError("TRANSACTION_MISMATCH", 409, "Decoded minimum is below the effective floor.");
+  }
   const payloadPart = Buffer.from(JSON.stringify(token), "utf8").toString("base64url");
   return `${payloadPart}.${sign(payloadPart, secret)}`;
 }

@@ -3,6 +3,7 @@ import { jupiterBaseUrl, jupiterHeaders } from "./config";
 import {
   assertAuthorizationWallet,
   assertOrderStillValid,
+  isSigningAuthorization,
   readSigningAuthorization,
   type SigningAuthorization,
 } from "./authorization";
@@ -148,12 +149,17 @@ export async function executeBrokerageOnce(
     if (!input.accountId || !/^did:privy:[A-Za-z0-9_-]{1,118}$/.test(input.accountId)) {
       throw new BrokerageError("UNAUTHENTICATED", 401);
     }
+    if (!isSigningAuthorization(auth)) {
+      throw new BrokerageError("TRANSACTION_MISMATCH", 409);
+    }
     if (auth.expiresAt <= deps.now() || Date.parse(auth.orderExpiresAt) <= deps.now()) {
       throw new BrokerageError("ORDER_EXPIRED", 409);
     }
     if (
       BigInt(auth.decodedMinimumOutputRaw) < BigInt(auth.effectiveFloorAtomic) ||
-      BigInt(auth.maximumWalletNativeDebitLamportsRaw) <= 0n
+      BigInt(auth.maximumNetworkFeeLamports) <= 0n ||
+      BigInt(auth.maximumWalletNativeDebitLamportsRaw) <= 0n ||
+      BigInt(auth.maximumWalletNativeDebitLamportsRaw) < BigInt(auth.maximumNetworkFeeLamports)
     ) {
       throw new BrokerageError("TRANSACTION_MISMATCH", 409);
     }
@@ -188,7 +194,7 @@ export async function executeBrokerageOnce(
     outputDecimals: auth.outputDecimals,
     inputAmountRaw: auth.inputAmountRaw,
     requiredMinimumOutputRaw: auth.decodedMinimumOutputRaw,
-    maximumNetworkFeeLamports: auth.maximumWalletNativeDebitLamportsRaw,
+    maximumNetworkFeeLamports: auth.maximumNetworkFeeLamports,
     maximumWalletNativeDebitLamportsRaw: auth.maximumWalletNativeDebitLamportsRaw,
     orderExpiresAt: auth.orderExpiresAt,
     expiresAt: auth.expiresAt,
@@ -231,7 +237,7 @@ export async function executeBrokerageOnce(
       outputDecimals: auth.outputDecimals,
       expectedInputAmountRaw: auth.inputAmountRaw,
       requiredMinimumOutputRaw: auth.decodedMinimumOutputRaw,
-      maximumNetworkFeeLamports: auth.maximumWalletNativeDebitLamportsRaw,
+      maximumNetworkFeeLamports: auth.maximumNetworkFeeLamports,
       maximumWalletNativeDebitLamportsRaw: auth.maximumWalletNativeDebitLamportsRaw,
     });
     if (chain.status === "CONFIRMED") {
