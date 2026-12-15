@@ -100,8 +100,11 @@ export function CryptoPriceChart({
   const tooltipHeight = 80;
   const tooltipAbove = Math.max(4, pointY - tooltipHeight - 14);
   const overlapsPointer = pointerY !== null && pointerY >= tooltipAbove - 8 && pointerY <= tooltipAbove + tooltipHeight + 8;
+  const belowPointer = Math.max(pointY, pointerY ?? 0) + 14;
   const tooltipTop = overlapsPointer
-    ? Math.min(HEIGHT - tooltipHeight - 4, Math.max(pointY, pointerY) + 14)
+    ? belowPointer <= HEIGHT - tooltipHeight - 4
+      ? belowPointer
+      : Math.max(4, pointerY - tooltipHeight - 14)
     : tooltipAbove;
 
   function scrub(event: PointerEvent<SVGSVGElement>) {

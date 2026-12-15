@@ -135,6 +135,7 @@ export function CryptoView({
           key={selected.id}
           asset={selected}
           maxRangeSupported={data.capabilities.maxRange}
+          solTradeEnabled={data.capabilities.solTrade === true}
           onClose={() => onCoinChange(null)}
         />
       ) : null}

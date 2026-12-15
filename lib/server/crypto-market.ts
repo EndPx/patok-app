@@ -524,7 +524,7 @@ export type CryptoMarketsResponse = {
   ageSeconds: number | null;
   stale: boolean;
   error: CryptoSourceIssue | null;
-  capabilities: { maxRange: boolean };
+  capabilities: { maxRange: boolean; solTrade: boolean };
 };
 
 export type CryptoChartResponse = {
@@ -574,7 +574,10 @@ export async function getCryptoMarkets(): Promise<CryptoMarketsResponse> {
     ageSeconds: Math.max(0, Math.floor((now - result.fetchedAt) / 1000)),
     stale: result.stale,
     error: result.error,
-    capabilities: { maxRange: config.maxRangeSupported },
+    capabilities: {
+      maxRange: config.maxRangeSupported,
+      solTrade: process.env.PATOK_SOL_TRADE_ENABLED === "true",
+    },
   };
 }
 
