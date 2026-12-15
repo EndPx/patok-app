@@ -1,0 +1,1730 @@
+/* Patok Tailwind v4 layer: theme + utilities only (no preflight, so the
+   StockPilot workspace styles in globals.css stay untouched). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+
+@theme inline {
+  --color-background: #04050a;
+  --color-card: #101624;
+  --color-foreground: #eef2f8;
+  --color-muted-foreground: #a6b1c2;
+  --color-primary: #4c60f0;
+  --color-primary-foreground: #ffffff;
+  --color-ring: #a5b0ff;
+  --color-border: #293444;
+}
+
+/* Zero-specificity resets scoped to the landing so Tailwind and component
+   classes keep control without touching StockPilot's global styles. */
+:where(.patok-landing) :where(h1, h2, h3, h4, p, figure, ul, ol, pre) {
+  margin: 0;
+}
+
+:where(.patok-landing) :where(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+:where(.patok-landing) :where(img, svg) {
+  max-width: 100%;
+}
+
+.patok-landing {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: #04050a;
+  color: #eef2f8;
+  font-family: var(--font-sans);
+}
+
+/* ------------------------------------------------------------------ */
+/* Velaris WebGL backdrop                                               */
+/* ------------------------------------------------------------------ */
+
+.patok-velaris {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 78% 8%, rgba(76, 96, 240, 0.22), transparent 70%),
+    #04050a;
+}
+
+.patok-velaris-fallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% center;
+  opacity: 0.5;
+  filter: saturate(1.05) contrast(1.02);
+}
+
+.patok-velaris-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.patok-velaris-canvas.is-active {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero + navigation                                                    */
+/* ------------------------------------------------------------------ */
+
+.patok-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-bottom: clamp(20px, 5vw, 64px);
+}
+
+.patok-hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 5, 10, 0.14) 0%,
+    rgba(4, 5, 10, 0.28) 42%,
+    rgba(4, 5, 10, 0.82) 86%,
+    #04050a 100%
+  );
+}
+
+.patok-nav {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 28px;
+}
+
+.patok-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f4f6ff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-decoration: none;
+}
+
+.patok-brand img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.patok-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(238, 242, 248, 0.78);
+}
+
+.patok-nav-links a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.patok-nav-links a:hover {
+  color: #ffffff;
+}
+
+.patok-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid rgba(165, 176, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.58);
+  color: #eef2f8;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.patok-nav-cta:hover {
+  border-color: rgba(165, 176, 255, 0.55);
+  background: rgba(32, 45, 62, 0.78);
+}
+
+.patok-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.patok-scroll {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(6px, 2vw, 18px) 0 clamp(6px, 3vw, 28px);
+  /* perspective: 1000px is also set inline by ContainerScroll */
+  perspective: 1000px;
+}
+
+.patok-scroll-title {
+  padding: clamp(10px, 3.5vw, 34px) 0 clamp(24px, 4vw, 46px);
+}
+
+.patok-scroll-card {
+  width: 100%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.patok-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 880px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.patok-eyebrow {
+  margin: 0 0 16px;
+  color: #a5b0ff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.patok-hero-title {
+  margin: 0 0 20px;
+  color: #f4f6ff;
+  font-size: clamp(40px, 7vw, 82px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+  text-shadow: 0 2px 30px rgba(4, 5, 10, 0.55);
+}
+
+.patok-hero-title span {
+  color: #a5b0ff;
+  background: linear-gradient(100deg, #b3bcff 0%, #8c9bff 48%, #71e0d5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.patok-lede {
+  max-width: 62ch;
+  margin: 0 0 28px;
+  color: rgba(238, 242, 248, 0.84);
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.65;
+  text-shadow: 0 1px 18px rgba(4, 5, 10, 0.6);
+}
+
+.patok-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.patok-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1px solid rgba(238, 242, 248, 0.22);
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.62);
+  color: #eef2f8;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.patok-btn:hover {
+  border-color: rgba(238, 242, 248, 0.4);
+  background: rgba(32, 45, 62, 0.86);
+}
+
+.patok-btn-primary {
+  border-color: #4c60f0;
+  background: #4c60f0;
+  color: #ffffff;
+  box-shadow: 0 12px 34px rgba(76, 96, 240, 0.38);
+}
+
+.patok-btn-primary:hover {
+  border-color: #5b6ef5;
+  background: #5b6ef5;
+  color: #ffffff;
+}
+
+.patok-hero-proof {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 780px;
+  text-align: left;
+}
+
+.patok-hero-proof li {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(238, 242, 248, 0.1);
+  border-radius: 16px;
+  background: rgba(9, 14, 26, 0.52);
+  backdrop-filter: blur(10px);
+}
+
+.patok-hero-proof strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #a5b0ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.patok-hero-proof span {
+  display: block;
+  color: rgba(238, 242, 248, 0.78);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Scroll frame ------------------------------------------------------- */
+
+.patok-scroll-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 0;
+  padding: clamp(14px, 3.4vw, 40px);
+  border: 1px solid rgba(165, 176, 255, 0.18);
+  border-radius: clamp(20px, 3vw, 28px);
+  background: #070b16;
+  box-shadow:
+    0 40px 100px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.patok-scroll-frame-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.patok-scroll-frame-art img {
+  object-fit: cover;
+  object-position: 60% center;
+}
+
+.patok-scroll-frame-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 78% 12%, rgba(76, 96, 240, 0.24), transparent 70%),
+    linear-gradient(180deg, rgba(7, 11, 22, 0.42), rgba(7, 11, 22, 0.84));
+}
+
+/* ------------------------------------------------------------------ */
+/* Animated AI chat demo                                                */
+/* ------------------------------------------------------------------ */
+
+.patok-chat {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid rgba(165, 176, 255, 0.22);
+  border-radius: 22px;
+  background: rgba(7, 11, 22, 0.88);
+  color: #eef2f8;
+  text-align: left;
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+}
+
+.patok-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(165, 176, 255, 0.12);
+}
+
+.patok-chat-ident {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.patok-chat-orb {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #c3caff, #4c60f0 55%, #1b2460);
+  box-shadow: 0 0 0 4px rgba(76, 96, 240, 0.16);
+  animation: patok-breathe 5.5s ease-in-out infinite;
+}
+
+@keyframes patok-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(76, 96, 240, 0.16);
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(76, 96, 240, 0.05);
+  }
+}
+
+@keyframes patok-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.patok-chat-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #eef2f8;
+}
+
+.patok-chat-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: #a6b1c2;
+}
+
+.patok-chat-badge {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: 1px solid rgba(165, 176, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(76, 96, 240, 0.12);
+  color: #a5b0ff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.patok-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 132px;
+  max-height: 360px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(165, 176, 255, 0.24) transparent;
+}
+
+.patok-chat-note p {
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.patok-chat-note code,
+.patok-chat-error p code {
+  padding: 1px 5px;
+  border: 1px solid rgba(165, 176, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(76, 96, 240, 0.14);
+  color: #b9c3ff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.patok-chat-row {
+  display: flex;
+  min-width: 0;
+}
+
+.patok-chat-row-user {
+  justify-content: flex-end;
+}
+
+.patok-chat-bubble {
+  max-width: 86%;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: linear-gradient(135deg, #4c60f0, #3a4ad6);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.patok-chat-bubble-bot {
+  max-width: 100%;
+  border: 1px solid rgba(165, 176, 255, 0.14);
+  border-radius: 14px 14px 14px 4px;
+  background: rgba(165, 176, 255, 0.1);
+  color: #cfd6e6;
+}
+
+.patok-chat-error {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(242, 122, 132, 0.4);
+  border-radius: 14px;
+  background: rgba(242, 122, 132, 0.08);
+  color: #ffd9dc;
+  font-size: 12.5px;
+  line-height: 1.55;
+  animation: patok-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.patok-chat-error-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  color: #ffb3ba;
+  font-weight: 600;
+}
+
+.patok-chat-error p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.patok-chat-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 179, 186, 0.36);
+  border-radius: 999px;
+  background: rgba(242, 122, 132, 0.14);
+  color: #ffe4e6;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.patok-chat-retry:hover {
+  background: rgba(242, 122, 132, 0.24);
+}
+
+.patok-chat-result {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(165, 176, 255, 0.18);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(18, 26, 48, 0.9), rgba(10, 15, 28, 0.9));
+  animation: patok-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.patok-chat-result-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.patok-chat-symbol {
+  margin: 0;
+  color: #eef2f8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.patok-chat-range {
+  margin: 2px 0 0;
+  color: #a6b1c2;
+  font-size: 11px;
+}
+
+.patok-chat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.patok-chat-tag {
+  padding: 3px 8px;
+  border: 1px solid rgba(165, 176, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(76, 96, 240, 0.12);
+  color: #a5b0ff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.patok-chat-tag-warn {
+  border-color: rgba(232, 176, 92, 0.4);
+  background: rgba(232, 176, 92, 0.12);
+  color: #f1c886;
+}
+
+.patok-chat-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 12px;
+}
+
+.patok-chat-price {
+  color: #ffffff;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.patok-chat-time {
+  color: #a6b1c2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.patok-chat-sparkline {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin: 8px 0 10px;
+  overflow: visible;
+}
+
+.patok-chat-result-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.patok-chat-source {
+  color: #a6b1c2;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.patok-chat-source:hover {
+  color: #eef2f8;
+}
+
+.patok-chat-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #4c60f0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.patok-chat-detail:hover {
+  background: #5b6ef5;
+  color: #ffffff;
+}
+
+.patok-chat-form {
+  padding: 12px 16px 14px;
+  border-top: 1px solid rgba(165, 176, 255, 0.12);
+  background: rgba(9, 13, 24, 0.75);
+}
+
+.patok-chat-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.patok-chat-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.patok-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 104px;
+  padding: 10px 12px;
+  border: 1px solid rgba(165, 176, 255, 0.18);
+  border-radius: 14px;
+  background: #0a1020;
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+}
+
+.patok-chat-input::placeholder {
+  color: #73819a;
+}
+
+.patok-chat-input:focus {
+  border-color: rgba(165, 176, 255, 0.55);
+  box-shadow: 0 0 0 3px rgba(76, 96, 240, 0.18);
+}
+
+.patok-chat-send {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #4c60f0;
+  border-radius: 14px;
+  background: #4c60f0;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.patok-chat-send:hover:not(:disabled) {
+  border-color: #5b6ef5;
+  background: #5b6ef5;
+}
+
+.patok-chat-send:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.patok-chat-hint {
+  margin: 8px 0 0;
+  color: #7f8da6;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sections + agent orbital tutorial                                    */
+/* ------------------------------------------------------------------ */
+
+.patok-section {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(52px, 8vw, 104px) clamp(16px, 4vw, 28px);
+}
+
+.patok-agents-section {
+  padding-top: clamp(16px, 3vw, 32px);
+}
+
+.patok-section-head {
+  max-width: 740px;
+  margin-bottom: clamp(24px, 4vw, 40px);
+}
+
+.patok-section-head h2 {
+  margin: 0 0 12px;
+  color: #f4f6ff;
+  font-size: clamp(28px, 4.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.patok-section-lede {
+  max-width: 64ch;
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 15px;
+  line-height: 1.68;
+}
+
+.patok-section-lede code,
+.patok-agents-foot code,
+.patok-agent-note code {
+  padding: 1px 6px;
+  border: 1px solid rgba(165, 176, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(76, 96, 240, 0.14);
+  color: #b9c3ff;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+.patok-agents-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 22px;
+  padding: 0 6px;
+}
+
+.patok-agents-foot p {
+  max-width: 66ch;
+  margin: 0;
+  color: #8f9cb1;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.patok-agent-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #4c60f0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 180ms ease;
+}
+
+.patok-agent-link:hover {
+  background: #5b6ef5;
+  color: #ffffff;
+}
+
+.patok-agent-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.patok-command {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(165, 176, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(7, 11, 22, 0.72);
+}
+
+.patok-command-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.patok-command-label {
+  color: #8f9cff;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.patok-command-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: 1px solid rgba(165, 176, 255, 0.24);
+  border-radius: 8px;
+  background: rgba(76, 96, 240, 0.14);
+  color: #dfe4ff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.patok-command-copy:hover {
+  border-color: rgba(165, 176, 255, 0.46);
+  background: rgba(76, 96, 240, 0.26);
+}
+
+.patok-command-code {
+  margin: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(165, 176, 255, 0.08);
+  border-radius: 8px;
+  background: #050912;
+  color: #cbd5ff;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.patok-command-code code {
+  font-family: inherit;
+}
+
+.patok-command-status {
+  margin: 6px 0 0;
+  color: #7fe0c8;
+  font-size: 11px;
+}
+
+.patok-command-status-error {
+  color: #ffb3ba;
+}
+
+.patok-agent-note {
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ */
+/* Infinite logo slider                                                 */
+/* ------------------------------------------------------------------ */
+
+.patok-ticker-section {
+  padding-top: clamp(20px, 3vw, 36px);
+}
+
+.patok-ticker-head {
+  margin-bottom: 22px;
+  text-align: center;
+}
+
+.patok-ticker-head h2 {
+  margin: 0 0 8px;
+  color: #f4f6ff;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.patok-ticker-head p {
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 14px;
+}
+
+.patok-slider {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.patok-slider-viewport {
+  width: 100%;
+  overflow: hidden;
+  padding: 4px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.patok-slider-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.patok-slider-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.patok-logo-item {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: 58px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid rgba(165, 176, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(13, 19, 34, 0.78);
+  color: #eef2f8;
+  white-space: nowrap;
+}
+
+.patok-logo-item figcaption {
+  color: #dfe5f2;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.patok-logo-img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.patok-logo-img.is-wide {
+  width: 92px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.patok-logo-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(165, 176, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(165, 176, 255, 0.1);
+  color: #dfe5f2;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.patok-slider-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 0 12px;
+}
+
+.patok-slider-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(165, 176, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(13, 19, 34, 0.72);
+  color: #cfd6e6;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.patok-slider-toggle:hover {
+  border-color: rgba(165, 176, 255, 0.42);
+  color: #ffffff;
+}
+
+.patok-slider-caption {
+  color: #7c8aa3;
+  font-size: 11px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Integration cards                                                    */
+/* ------------------------------------------------------------------ */
+
+.patok-integrations-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.patok-integration-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(165, 176, 255, 0.14);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(16, 22, 36, 0.92), rgba(8, 12, 23, 0.92));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  transition: border-color 220ms ease, transform 220ms ease;
+}
+
+.patok-integration-card:hover {
+  border-color: rgba(165, 176, 255, 0.34);
+  transform: translateY(-2px);
+}
+
+.patok-integration-visual {
+  position: relative;
+  padding: 12px 12px 0;
+  background: radial-gradient(120% 100% at 10% 0%, rgba(76, 96, 240, 0.16), transparent 60%);
+}
+
+.patok-integration-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 132;
+}
+
+.patok-integration-flow {
+  animation: patok-dash 5.5s linear infinite;
+}
+
+.patok-flow-delay-1 {
+  animation-delay: 0s;
+}
+
+.patok-flow-delay-2 {
+  animation-delay: -1.4s;
+}
+
+.patok-flow-delay-3 {
+  animation-delay: -2.8s;
+}
+
+.patok-flow-delay-4 {
+  animation-delay: -4.2s;
+}
+
+.patok-integration-category {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  padding: 4px 8px;
+  border: 1px solid rgba(165, 176, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(76, 96, 240, 0.14);
+  color: #a5b0ff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.patok-integration-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+}
+
+.patok-integration-body h3 {
+  margin: 0;
+  color: #eef2f8;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.patok-integration-body p {
+  flex: 1;
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 13px;
+  line-height: 1.62;
+}
+
+.patok-integration-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+  color: #a5b0ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.patok-integration-link:hover {
+  color: #ffffff;
+}
+
+@keyframes patok-dash {
+  to {
+    stroke-dashoffset: -88;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Footer                                                               */
+/* ------------------------------------------------------------------ */
+
+.patok-footer {
+  position: relative;
+  margin-top: 24px;
+  padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 28px) 24px;
+  border-top: 1px solid rgba(165, 176, 255, 0.12);
+  background: linear-gradient(180deg, rgba(7, 11, 21, 0.6), #04050a);
+}
+
+.patok-footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.7fr);
+  gap: 32px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.patok-footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.patok-footer-logo {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  color: #f4f6ff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.patok-footer-logo img {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.patok-footer-brand p {
+  max-width: 48ch;
+  margin: 0;
+  color: #a6b1c2;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.patok-footer-brand .patok-footer-endpoint {
+  color: #8f9cb1;
+  font-size: 12px;
+}
+
+.patok-footer-endpoint code {
+  padding: 2px 6px;
+  border: 1px solid rgba(165, 176, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(76, 96, 240, 0.14);
+  color: #b9c3ff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.patok-footer-col {
+  min-width: 0;
+}
+
+.patok-footer-col h2 {
+  margin: 0 0 12px;
+  color: #eef2f8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.patok-footer-col ul {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.patok-footer-col a {
+  color: #a6b1c2;
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.patok-footer-col a:hover {
+  color: #ffffff;
+}
+
+.patok-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 16px;
+  max-width: 1200px;
+  margin: 32px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(165, 176, 255, 0.1);
+  color: #7c8aa3;
+  font-size: 11.5px;
+}
+
+.patok-footer-bottom a {
+  color: #a5b0ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.patok-footer-bottom a:hover {
+  color: #ffffff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Workspace sign-in art (left panel only)                              */
+/* ------------------------------------------------------------------ */
+
+.workspace-sign-in-art.patok-signin-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 260px;
+  background: #050913;
+}
+
+.patok-signin-art > .workspace-identity,
+.patok-signin-art > div:not(.patok-travel) {
+  position: relative;
+  z-index: 1;
+}
+
+.patok-signin-art > .patok-travel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.patok-signin-art h1 {
+  color: #f7f8ff;
+  text-shadow: 0 2px 28px rgba(4, 5, 10, 0.55);
+}
+
+.patok-signin-art p {
+  color: rgba(238, 242, 248, 0.78);
+}
+
+.patok-signin-art .workspace-identity {
+  color: #f4f6ff;
+}
+
+.patok-travel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  color: #eef2f8;
+  background:
+    radial-gradient(70% 60% at 30% 30%, rgba(76, 96, 240, 0.22), transparent 60%),
+    linear-gradient(160deg, #070b18, #040711 65%, #050a16);
+  --tx: 0px;
+  --ty: 0px;
+}
+
+.patok-travel-glow {
+  position: absolute;
+  inset: -20% -10%;
+  background:
+    radial-gradient(40% 38% at 64% 40%, rgba(94, 208, 196, 0.14), transparent 65%),
+    radial-gradient(45% 45% at 28% 72%, rgba(76, 96, 240, 0.24), transparent 70%);
+  filter: blur(8px);
+  transform: translate3d(var(--tx), var(--ty), 0);
+  transition: transform 420ms ease-out;
+}
+
+.patok-travel-map {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: translate3d(calc(var(--tx) * 0.45), calc(var(--ty) * 0.45), 0);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.patok-travel-rotor {
+  transform-box: view-box;
+  transform-origin: 50px 46px;
+}
+
+.patok-travel-rotor-a {
+  animation: patok-spin 90s linear infinite;
+}
+
+.patok-travel-rotor-b {
+  animation: patok-spin-rev 64s linear infinite;
+}
+
+.patok-travel-route {
+  animation: patok-route 7s linear infinite;
+}
+
+.patok-travel-route-1 {
+  animation-delay: -0.4s;
+}
+
+.patok-travel-route-2 {
+  animation-delay: -1.6s;
+}
+
+.patok-travel-route-3 {
+  animation-delay: -2.7s;
+}
+
+.patok-travel-route-4 {
+  animation-delay: -3.8s;
+}
+
+.patok-travel-route-5 {
+  animation-delay: -4.9s;
+}
+
+.patok-travel-route-6 {
+  animation-delay: -6s;
+}
+
+.patok-travel-node {
+  transform-box: view-box;
+  animation: patok-node 4.8s ease-in-out infinite;
+}
+
+.patok-travel-node-1 {
+  animation-delay: -0.4s;
+}
+
+.patok-travel-node-2 {
+  animation-delay: -1.6s;
+}
+
+.patok-travel-node-3 {
+  animation-delay: -2.8s;
+}
+
+.patok-travel-node-4 {
+  animation-delay: -4s;
+}
+
+.patok-travel-pulse {
+  transform-box: view-box;
+  transform-origin: 55px 42px;
+  animation: patok-pulse 3.4s ease-out infinite;
+}
+
+.patok-travel-chips {
+  position: absolute;
+  top: clamp(24px, 5vw, 44px);
+  right: clamp(20px, 4vw, 44px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.patok-travel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid rgba(165, 176, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(7, 11, 22, 0.66);
+  color: #c8d0e4;
+  font-size: 10.5px;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.patok-chip-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.patok-chip-dot-a {
+  background: #4c60f0;
+}
+
+.patok-chip-dot-b {
+  background: #5ed0c4;
+}
+
+.patok-chip-dot-c {
+  background: #e8b05c;
+}
+
+@keyframes patok-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes patok-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes patok-route {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes patok-node {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.74;
+  }
+
+  45% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+}
+
+@keyframes patok-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+
+  70%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                           */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 768px) {
+  .patok-scroll-frame {
+    min-height: clamp(500px, 54vw, 620px);
+  }
+}
+
+@media (max-width: 1024px) {
+  .patok-integrations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .patok-nav {
+    padding: 14px 16px;
+  }
+
+  .patok-nav-links {
+    display: none;
+  }
+
+  .patok-hero-inner {
+    padding: 0 14px;
+  }
+
+  .patok-hero-proof {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patok-hero-proof li {
+    padding: 12px 14px;
+  }
+
+  .patok-integrations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patok-footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .patok-footer-brand {
+    grid-column: 1 / -1;
+  }
+
+  .patok-travel-chips {
+    display: none;
+  }
+
+  .patok-slider-caption {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .patok-hero-title {
+    font-size: clamp(36px, 11.5vw, 48px);
+  }
+
+  .patok-chat-head {
+    padding: 12px;
+  }
+
+  .patok-chat-log {
+    padding: 12px;
+    max-height: 380px;
+  }
+
+  .patok-chat-form {
+    padding: 10px 12px 12px;
+  }
+
+  .patok-footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patok-footer-brand {
+    grid-column: auto;
+  }
+
+  .patok-agent-link {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* Reduced motion: no looping decoration, static diagrams stay legible. */
+@media (prefers-reduced-motion: reduce) {
+  .patok-scroll-card {
+    transform: none !important;
+  }
+
+  .patok-slider-track {
+    transform: none !important;
+  }
+
+  .patok-slider-clone {
+    display: none;
+  }
+
+  .patok-slider-viewport {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .patok-integration-flow {
+    animation: none;
+    stroke-dasharray: none;
+  }
+
+  .patok-integration-card,
+  .patok-slider-toggle,
+  .patok-chat-detail {
+    transition: none;
+  }
+
+  .patok-integration-card:hover {
+    transform: none;
+  }
+
+  .patok-travel *,
+  .patok-travel {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .patok-travel-map,
+  .patok-travel-glow {
+    transform: none !important;
+  }
+
+  .patok-chat-result,
+  .patok-chat-error,
+  .patok-chat-orb {
+    animation: none !important;
+  }
+
+  .patok-travel-route {
+    stroke-dasharray: none;
+    opacity: 0.7;
+  }
+}
