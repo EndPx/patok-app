@@ -37,6 +37,9 @@ describe("stocks normalization", () => {
         high_24h: 126.4,
         low_24h: 120.08,
         price_change_percentage_24h: -3.93,
+        price_change_percentage_1h_in_currency: 0.42,
+        price_change_percentage_7d_in_currency: -7.51,
+        sparkline_in_7d: { price: [130.43, 121.15] },
         last_updated: "2026-12-15T19:21:50Z",
       },
     });
@@ -46,11 +49,22 @@ describe("stocks normalization", () => {
       name: "Nvidia",
       priceUsd: 121.15,
       change24hPct: -3.93,
-      change1hPct: null,
-      change7dPct: null,
+      change1hPct: 0.42,
+      change7dPct: -7.51,
       marketCapUsd: 394_426_236,
       issuer: null,
       imageUrl: image,
+      sparkline7d: [130.43, 121.15],
+    });
+    expect(normalizeRwasStockRow({
+      id: "tesla",
+      symbol: "tsla",
+      name: "Tesla",
+      asset_type: "stock",
+      tokenized_market_data: { current_price: 367.27, price_change_percentage_24h: 1.2 },
+    })).toMatchObject({
+      change1hPct: null,
+      change7dPct: null,
       sparkline7d: [],
     });
     expect(normalizeRwasStockRow({
@@ -116,7 +130,9 @@ describe("stocks service", () => {
       stale: false,
     });
     expect(snapshot.assets[0]).toMatchObject({ id: "tesla", priceUsd: 367.27 });
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/rwas/markets?asset_type=stock");
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain(
+      "/rwas/markets?asset_type=stock&sparkline=true&price_change_percentage=1h%2C24h%2C7d",
+    );
   });
 
   it("falls back to the labelled xStocks catalog when RWA markets fail", async () => {

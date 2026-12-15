@@ -20,7 +20,8 @@ import {
  * spot price.
  */
 
-export const STOCKS_RWAS_ENDPOINT = "/rwas/markets?asset_type=stock";
+export const STOCKS_RWAS_ENDPOINT =
+  "/rwas/markets?asset_type=stock&sparkline=true&price_change_percentage=1h%2C24h%2C7d";
 export const STOCKS_XSTOCKS_FALLBACK_ENDPOINT =
   "/coins/markets?vs_currency=usd&category=xstocks-ecosystem&order=market_cap_desc&per_page=50&page=1&sparkline=true&price_change_percentage=1h%2C24h%2C7d&precision=full";
 export const STOCKS_SOURCE_LABEL_RWAS = "CoinGecko RWA stock tokens";
