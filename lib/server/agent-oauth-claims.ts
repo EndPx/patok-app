@@ -279,7 +279,7 @@ export async function verifyWorkosBearer(
     if (payload.aud !== config.resource) return null;
 
     const rawSubject = payload.sub;
-    if (typeof rawSubject !== "string" || !WORKOS_SUBJECT_RE.test(rawSubject)) return null;
+    if (typeof rawSubject !== "string" || !(isPrivySubject(rawSubject) || WORKOS_SUBJECT_RE.test(rawSubject))) return null;
     const subject = rawSubject;
 
     const rawClientId = (payload as Record<string, unknown>).client_id;
