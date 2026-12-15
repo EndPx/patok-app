@@ -50,3 +50,11 @@ Set `SMOKE_REQUIRE_LIVE=1` to require fresh market price and chart data plus a v
 Market data by [CoinGecko API](https://www.coingecko.com/en/api). Indicative quote data by [Jupiter Swap V2](https://developers.jup.ag/docs/api-reference/swap/order).
 
 Visual references: [Neon Block by serafimcloud](https://21st.dev/@serafimcloud/themes/neon-block) and [Market Snapshot by Savva Sicevs / ssych ui](https://mcp.21st.dev/@ssychui/components/market-snapshot) (upstream listing: MIT). Patok implements its chart with its own React and SVG code.
+
+## Optional Solana wallet
+
+Set `NEXT_PUBLIC_PRIVY_APP_ID` and, if your app uses a dedicated client, `NEXT_PUBLIC_PRIVY_CLIENT_ID`. Allow the exact Patok origins in the Privy dashboard. Open `/apps/wallet` to create or reopen a Patok embedded Solana wallet.
+
+The wallet page can copy a prompt that supplies the public address to the `wallet_view` MCP tool. That tool reads a finalized SOL balance. It cannot authenticate ownership, access signing keys, or submit a transaction. The indicative Jupiter review stays separate from signing.
+
+The responsive app shell and Privy wallet pattern draw on the MIT-licensed [StockPilot components](https://github.com/EndPx/stockpilot). Patok's market data, quote logic, MCP tools and deployment live in this repository.

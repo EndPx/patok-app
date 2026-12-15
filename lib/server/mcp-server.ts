@@ -4,6 +4,7 @@ import { ASSETS, SWAP_PAIR } from "@/lib/domain/assets";
 import { parseDecimalToAtomic } from "@/lib/domain/atomic";
 import { assetSymbolSchema, rangeSchema } from "@/lib/domain/schemas";
 import { getMarketSnapshot } from "@/lib/server/market-service";
+import { getPublicSolanaBalance, walletAddressSchema } from "@/lib/providers/solana-wallet";
 import {
   createReview,
   getReview,
@@ -42,7 +43,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     { name: "patok", version: "0.1.0" },
     {
       instructions:
-        "Patok provides read-only Solana market data and indicative SOL to USDC quotes. Use market_view for prices and charts, prepare_swap to check the user's minimum, and refresh_swap_quote to compare revisions. Quotes include atomic amounts, timestamps, and sources. No wallet access or transaction execution.",
+        "Patok provides read-only Solana market data and indicative SOL to USDC quotes. Use market_view for prices and charts, prepare_swap to check the user's minimum, and refresh_swap_quote to compare revisions. Quotes include atomic amounts, timestamps, and sources. Use wallet_view for public SOL balances only when the user supplies the address. No signing or transaction execution.",
     },
   );
 
@@ -59,9 +60,10 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
         market: `${baseUrl}/apps`,
         reviewQuote: `${baseUrl}/apps?tab=review`,
         receipts: `${baseUrl}/apps?tab=receipts`,
+        wallet: `${baseUrl}/apps/wallet`,
       };
       return {
-        content: [{ type: "text", text: `Market: ${menu.market}\nReview Quote: ${menu.reviewQuote}\nReceipts: ${menu.receipts} (no settlements in this read-only demo)` }],
+        content: [{ type: "text", text: `Market: ${menu.market}\nReview Quote: ${menu.reviewQuote}\nReceipts: ${menu.receipts} (no settlements)\nWallet: ${menu.wallet}` }],
         structuredContent: menu,
       };
     },
@@ -244,6 +246,27 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
         };
       } catch (err) {
         return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "wallet_view",
+    {
+      title: "Read Solana wallet balance",
+      description: "Read a finalized SOL balance for a public wallet address explicitly provided by the user.",
+      inputSchema: z.object({ address: walletAddressSchema }).strict(),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ address }) => {
+      try {
+        const balance = await getPublicSolanaBalance(address);
+        return {
+          content: [{ type: "text", text: `${balance.sol} SOL at finalized slot ${balance.slot} · ${balance.address}` }],
+          structuredContent: balance,
+        };
+      } catch (error) {
+        return errorResult(error);
       }
     },
   );

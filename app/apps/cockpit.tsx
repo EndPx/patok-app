@@ -128,18 +128,36 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
   }
 
   return <div className="app-page">
-    <header className="app-topbar"><div className="app-topbar-inner">
-      <div className="app-brand"><Link className="brand" href="/">PATOK</Link><span>Solana workspace</span></div>
-      <div className="app-topbar-right"><span className="chip market-mode">Read-only</span><Link className="link" href="/#connect">Connect agent ↗</Link></div>
-    </div></header>
-    <main className="app-main">
-      <div className="patok-panel">
-        <nav className="rail" aria-label="Workspace navigation">
-          {menus.map(({ tab: item, label, icon }) => <button key={item} className="rail-item"
-            type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>
+    <a className="workspace-skip" href="#workspace-content">Skip to content</a>
+    <aside className="workspace-sidebar">
+      <div className="workspace-brand">
+        <Link className="brand" href="/">PATOK</Link>
+        <span>Solana workspace</span>
+      </div>
+      <nav className="rail" aria-label="Workspace navigation">
+        {menus.map(({ tab: item, label, icon }) => (
+          <button key={item} className="rail-item" type="button" aria-pressed={tab === item}
+            onClick={() => setTab(item)}>
             <span aria-hidden="true">{icon}</span> {label}
-          </button>)}
-        </nav>
+          </button>
+        ))}
+      </nav>
+      <div className="workspace-sidebar-footer">
+        <span className="chip">Read-only</span>
+        <Link className="workspace-connect" href="/apps/wallet">Wallet</Link>
+        <Link className="workspace-connect" href="/#connect">Connect agent <span aria-hidden="true">↗</span></Link>
+      </div>
+    </aside>
+    <header className="app-topbar">
+      <div className="app-topbar-inner">
+        <Link className="brand" href="/">PATOK</Link>
+        <div className="app-topbar-actions">
+          <Link className="link" href="/apps/wallet">Wallet</Link>
+          <Link className="link" href="/#connect">Connect agent <span aria-hidden="true">↗</span></Link>
+        </div>
+      </div>
+    </header>
+    <main className="app-main" id="workspace-content" tabIndex={-1}>
         <div className="view">
           {tab === "market" && <MarketView snapshot={market?.asset === asset && market.range === range ? market : null}
             range={range} asset={asset} loading={loading} error={marketError} onRetry={() => setRetry((n) => n + 1)}
@@ -160,7 +178,6 @@ export function Cockpit({ initialAsset, initialRange, initialReview, initialTab 
           </section>)}
           {tab === "receipts" && <ReceiptEmpty />}
         </div>
-      </div>
     </main>
   </div>;
 }

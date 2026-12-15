@@ -29,11 +29,23 @@ try {
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base)));
   const { tools } = await client.listTools();
   const names = tools.map(({ name }) => name);
-  for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
+  for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review", "wallet_view"]) {
     assert.ok(names.includes(name), name);
   }
   const home = await client.callTool({ name: "patok_home", arguments: {} });
   assert.ok(!home.isError && home.structuredContent?.receipts);
+  assert.equal(new URL(home.structuredContent.wallet).pathname, "/apps/wallet");
+  const unknownAddress = await client.callTool({ name: "wallet_view", arguments: { address: "invalid" } });
+  assert.equal(unknownAddress.isError, true);
+  const publicAddress = process.env.SMOKE_PUBLIC_SOLANA_ADDRESS;
+  if (publicAddress) {
+    const wallet = await client.callTool({ name: "wallet_view", arguments: { address: publicAddress } });
+    assert.ok(!wallet.isError, JSON.stringify(wallet.content));
+    assert.equal(wallet.structuredContent.address, publicAddress);
+    assert.equal(wallet.structuredContent.commitment, "finalized");
+    assert.match(wallet.structuredContent.lamports, /^\d+$/);
+    console.log("Wallet", wallet.structuredContent);
+  }
   const view = await client.callTool({ name: "market_view", arguments: { chartAsset: "SOL", range: "7d" } });
   assert.ok(!view.isError, JSON.stringify(view.content));
   assert.equal(new URL(view.structuredContent.viewUrl).pathname, "/apps");
