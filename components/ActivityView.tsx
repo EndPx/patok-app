@@ -35,13 +35,15 @@ export function useSolanaActivity(address: string | undefined) {
             body && typeof body === "object" && "error" in body
               ? (body as { error?: { message?: unknown } }).error?.message
               : undefined;
-          throw new Error(typeof message === "string" && message ? message : "Solana wallet activity is unavailable.");
+          throw new Error(typeof message === "string" && message ? message : "Could not load wallet activity.");
         }
-        if (!controller.signal.aborted) setState({ status: "ready", data: body as SolanaActivityResponse });
+        const data = body as SolanaActivityResponse | null;
+        if (data?.address !== address || !Array.isArray(data.items)) throw new Error("Could not load wallet activity.");
+        if (!controller.signal.aborted) setState({ status: "ready", data });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        setState({ status: "error", message: error instanceof Error ? error.message : "Solana wallet activity is unavailable." });
+        setState({ status: "error", message: error instanceof Error ? error.message : "Could not load wallet activity." });
       });
     return () => controller.abort();
   }, [address, attempt]);
@@ -124,12 +126,12 @@ function ActivityStateBlock({ address, state, retry, canSignIn, onSignIn }: {
 }) {
   if (!address) {
     return <div className={styles.state}>
-      <p>{canSignIn ? "Sign in to read your Solana wallet activity." : "Preparing your embedded Solana wallet to read activity…"}</p>
+      <p>{canSignIn ? "Sign in to read your Solana wallet activity." : "Waiting for your Solana wallet…"}</p>
       {canSignIn && onSignIn && <button className="btn btn-sm" type="button" onClick={onSignIn}>Sign in</button>}
     </div>;
   }
   if (state.status === "loading" || state.status === "idle") {
-    return <p className={styles.state} role="status">Reading Solana wallet activity…</p>;
+    return <p className={styles.state} role="status">Loading wallet activity…</p>;
   }
   if (state.status === "error") {
     return <div className={`${styles.state} ${styles.stateError}`} role="alert">
@@ -138,7 +140,7 @@ function ActivityStateBlock({ address, state, retry, canSignIn, onSignIn }: {
     </div>;
   }
   if (state.data.items.length === 0) {
-    return <p className={styles.state}>No onchain activity found for this wallet.</p>;
+    return <p className={styles.state}>No transactions found.</p>;
   }
   return <>
     {state.data.stale && <div className={`banner banner-neutral ${styles.notice}`} role="status">
@@ -193,7 +195,7 @@ export function ActivityView({
     <header className="view-head">
       <div>
         <h1 className="view-title">Activity</h1>
-        <p className="view-sub">Onchain history for your Solana wallet, read directly from finalized mainnet signatures.</p>
+        <p className="view-sub">Finalized transactions for your Solana wallet.</p>
       </div>
       <span className="attribution">Source: Solana RPC · finalized</span>
     </header>
@@ -208,7 +210,7 @@ export function ActivityView({
       <div className="workspace-panel-body">
         <ActivityStateBlock address={address} state={state} retry={retry} canSignIn={canSignIn} onSignIn={onSignIn} />
         {data && data.items.length > 0 && <p className={styles.footnote}>
-          Finalized Solana mainnet transactions for <span className="mono">{data.address.slice(0, 4)}…{data.address.slice(-4)}</span>.
+          Wallet <span className="mono">{data.address.slice(0, 4)}…{data.address.slice(-4)}</span>.
           {data.error ? ` Last refresh issue: ${data.error.message}` : ""}
         </p>}
       </div>

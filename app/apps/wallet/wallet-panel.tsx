@@ -16,11 +16,11 @@ export function WalletPanel() {
     }
   }
 
-  if (!configured) return <p role="status">Wallet sign-in is unavailable on this deployment.</p>;
+  if (!configured) return <p role="status">Wallet sign-in is unavailable.</p>;
   if (!ready) return <p role="status">Loading wallet…</p>;
   if (!authenticated) return (
     <>
-      <p className="view-sub">Sign in to open your embedded Solana wallet.</p>
+      <p className="view-sub">Sign in to view your Solana wallet.</p>
       <button className="btn btn-primary" type="button" onClick={() => login()}>Sign in</button>
     </>
   );
@@ -34,7 +34,7 @@ export function WalletPanel() {
             <button className="btn" type="button" onClick={() => void copy(address, "Address copied.")}>Copy address</button>
             <a className="link" href={`https://explorer.solana.com/address/${address}`} target="_blank" rel="noreferrer">View on Solana Explorer</a>
           </div>
-          <p>Ask a connected Patok agent to read the finalized SOL balance using this public address.</p>
+          <p>Check your finalized SOL balance with a connected agent.</p>
           <code className="wallet-agent-command">{`Use wallet_view to look up the SOL balance of ${address}.`}</code>
           <button className="btn" type="button" onClick={() => void copy(
             `Use wallet_view to look up the SOL balance of ${address}.`, "Agent prompt copied."

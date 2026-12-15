@@ -50,3 +50,7 @@ export function SunIcon(props: IconProps) {
 export function MoonIcon(props: IconProps) {
   return <IconFrame {...props}><path d="M20 15.4A8.2 8.2 0 0 1 8.6 4 8.5 8.5 0 1 0 20 15.4Z" /></IconFrame>;
 }
+
+export function MoreIcon(props: IconProps) {
+  return <IconFrame {...props}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></IconFrame>;
+}

@@ -24,10 +24,9 @@ export function ApprovalsView({
         <div>
           <h1 className="view-title">Approvals</h1>
           <p className="view-sub">
-            Transaction approvals stay honest: Patok is read-only and never queues, signs, or submits swaps.
+            Patok does not queue, sign, or submit swaps from quote reviews.
           </p>
         </div>
-        <span className="attribution">Read-only workspace</span>
       </header>
 
       <section className={`overview-card workspace-panel ${styles.panel}`} aria-labelledby="approvals-state-title">
@@ -36,10 +35,6 @@ export function ApprovalsView({
           <span className={styles.noneChip}>No pending approvals</span>
         </div>
         <div className={`workspace-panel-body ${styles.body}`}>
-          <p className={styles.lead}>
-            There are no transactions awaiting your signature. This workspace does not build transaction payloads,
-            request wallet signatures, or broadcast anything to Solana.
-          </p>
           <dl className={styles.facts}>
             <div>
               <dt>Mode</dt>
@@ -47,11 +42,11 @@ export function ApprovalsView({
             </div>
             <div>
               <dt>Signing</dt>
-              <dd>Disabled — no wallet signature is requested here</dd>
+              <dd>Disabled</dd>
             </div>
             <div>
               <dt>Network</dt>
-              <dd>Solana mainnet-beta data reads only</dd>
+              <dd>Solana mainnet</dd>
             </div>
             <div>
               <dt>Settlement receipts</dt>
@@ -79,10 +74,6 @@ export function ApprovalsView({
           ) : null}
           {review ? (
             <>
-              <p className={styles.lead}>
-                Latest indicative review connects to the existing quote-review workflow. Comparing a quote never
-                executes a swap.
-              </p>
               <dl className={styles.facts}>
                 <div>
                   <dt>Pair</dt>
@@ -108,22 +99,14 @@ export function ApprovalsView({
                 </div>
                 <div>
                   <dt>Indicative output price</dt>
-                  <dd>Reference-only quote, not an executable order</dd>
+                  <dd>Indicative quote</dd>
                 </div>
               </dl>
             </>
           ) : (
             <>
               <p className={styles.lead}>
-                No quote review is attached in this session. Request an indicative SOL → USDC quote, compare it with
-                your minimum, and keep the decision in the review view. Nothing is sent onchain.
-              </p>
-              <p className={styles.note}>
-                Want the existing review screen?{" "}
-                <a className="link" href={workspaceHref("review")} onClick={(event) => { event.preventDefault(); onOpenReview(); }}>
-                  Open quote review
-                </a>
-                .
+                No quote review in this session. Compare a SOL → USDC quote with your minimum.
               </p>
             </>
           )}
@@ -132,12 +115,9 @@ export function ApprovalsView({
 
       <section className={`overview-card workspace-panel ${styles.panel}`} aria-labelledby="approvals-market-title">
         <div className="workspace-panel-header">
-          <h2 id="approvals-market-title">Existing workspace tools</h2>
+          <h2 id="approvals-market-title">Workspace tools</h2>
         </div>
         <div className={`workspace-panel-body ${styles.body}`}>
-          <p className={styles.lead}>
-            Existing read-only quote review, market overview, and receipts remain available:
-          </p>
           <ul className={styles.links}>
             <li><a className="link" href={workspaceHref("market")}>Market overview</a> — Solana market snapshot and indicative quote form</li>
             <li><a className="link" href={workspaceHref("review")}>Review quote</a> — compare indicative output with your minimum</li>
