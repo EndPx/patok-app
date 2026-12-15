@@ -38,8 +38,11 @@ const proofSchema = z.object({
     feeBps: z.number().int().nonnegative().nullable(),
     feeMint: z.string().nullable(),
   }).nullable(),
-  signing: z.object({ allowed: z.boolean() }),
+  signing: z.object({ allowed: z.literal(false) }),
 });
+
+const envelope = z.object({ mode: z.literal("quote-proof"), proof: z.unknown() });
+const responseError = z.object({ error: z.object({ code: z.string() }) });
 
 export type QuoteProof = z.infer<typeof proofSchema>;
 export type QuoteInput = { side: Side; owner: string; amountAtomic: string; minOutAtomic: string };
@@ -76,6 +79,42 @@ export type BrokerageReadiness =
   | { kind: "loading" | "disabled" | "error" }
   | { kind: "ready"; client: ReadyBrokerage };
 
+export class QuoteRequestError extends Error {
+  constructor(readonly code: string, message: string) { super(message); }
+}
+
+async function requestQuote(input: QuoteInput, credentials: TradeCredentials, key: string): Promise<QuoteProof> {
+  const response = await fetch("/api/trades", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${credentials.accessToken}`,
+      "privy-id-token": credentials.identityToken,
+      "Idempotency-Key": key,
+    },
+    body: JSON.stringify({
+      direction: tradePair(input.side).direction,
+      amountAtomic: input.amountAtomic,
+      minOutAtomic: input.minOutAtomic,
+    }),
+  });
+  const value: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const parsed = responseError.safeParse(value);
+    const code = parsed.success ? parsed.data.error.code : "QUOTE_UNAVAILABLE";
+    const message = code === "UNAUTHENTICATED" || code === "WALLET_MISMATCH"
+      ? "Sign in again to verify your wallet."
+      : "The quote is unavailable. Try again.";
+    throw new QuoteRequestError(code, message);
+  }
+  const result = envelope.safeParse(value);
+  if (!result.success) throw new Error("The server returned an invalid quote.");
+  return readQuoteProof(result.data.proof, input);
+}
+
 const readinessSchema = z.object({
   mode: z.literal("quote-proof"),
   enabled: z.boolean(),
@@ -83,59 +122,20 @@ const readinessSchema = z.object({
   directions: z.array(z.enum(["USDC_TO_SOL", "SOL_TO_USDC"])),
 });
 
-const quoteResponseSchema = z.object({
-  mode: z.literal("quote-proof"),
-  proof: z.unknown(),
-});
-
-const errorResponseSchema = z.object({
-  error: z.object({ message: z.string().min(1).max(240) }),
-});
-
-async function requestQuote(
-  input: QuoteInput,
-  credentials: TradeCredentials,
-  idempotencyKey: string,
-): Promise<QuoteProof> {
-  const { direction } = tradePair(input.side);
-  const response = await fetch("/api/trades", {
-    method: "POST",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + credentials.accessToken,
-      "privy-id-token": credentials.identityToken,
-      "Idempotency-Key": idempotencyKey,
-    },
-    body: JSON.stringify({
-      direction,
-      amountAtomic: input.amountAtomic,
-      minOutAtomic: input.minOutAtomic,
-    }),
-  });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const failure = errorResponseSchema.safeParse(body);
-    throw new Error(failure.success ? failure.data.error.message : "Could not get a quote. Try again.");
-  }
-  return readQuoteProof(quoteResponseSchema.parse(body).proof, input);
-}
-
 export async function readBrokerageReadiness(signal: AbortSignal): Promise<BrokerageReadiness> {
   const response = await fetch("/api/trades", {
-    credentials: "same-origin",
     cache: "no-store",
-    signal,
+    credentials: "same-origin",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
   });
-  if (response.status === 404) return { kind: "disabled" };
+  if (response.status === 404 || response.status === 405) return { kind: "disabled" };
+  const value: unknown = await response.json().catch(() => null);
   if (!response.ok) return { kind: "error" };
-  const parsed = readinessSchema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) return { kind: "error" };
-  if (!parsed.data.enabled) return { kind: "disabled" };
-  const directions = parsed.data.directions;
-  if (!directions.includes("USDC_TO_SOL") || !directions.includes("SOL_TO_USDC")) {
-    return { kind: "error" };
+  const result = readinessSchema.safeParse(value);
+  if (!result.success) return { kind: "error" };
+  const { enabled, directions } = result.data;
+  if (!enabled || !directions.includes("USDC_TO_SOL") || !directions.includes("SOL_TO_USDC")) {
+    return { kind: "disabled" };
   }
   return { kind: "ready", client: { quote: requestQuote } };
 }

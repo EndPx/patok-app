@@ -29,7 +29,7 @@ export default async function TradePage({ searchParams }: {
       </header>
       <div className={styles.layout}>
         <TradeChart />
-        <TradePanel initialSide={side === "sell" ? "SELL" : "BUY"} />
+        <TradePanel key={side === "sell" ? "SELL" : "BUY"} initialSide={side === "sell" ? "SELL" : "BUY"} />
       </div>
     </main>
   );

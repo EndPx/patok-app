@@ -8,7 +8,7 @@ import { useWalletSession } from "../wallet/wallet-provider";
 import { assetByMint } from "@/lib/domain/assets";
 import { formatUnits, parseDecimalToAtomic } from "@/lib/domain/atomic";
 import {
-  quoteExpiry, readBrokerageReadiness, tradePair,
+  QuoteRequestError, quoteExpiry, readBrokerageReadiness, tradePair,
   type BrokerageReadiness, type QuoteProof, type Side, type TradeCredentials,
 } from "./brokerage-client";
 import styles from "./trade.module.css";
@@ -62,6 +62,7 @@ function TradeForm({ initialSide, owner, credentials, walletAction }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const currentOwner = useRef(owner);
+  const quoteKey = useRef<string | null>(null);
   const pair = tradePair(side);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ function TradeForm({ initialSide, owner, credentials, walletAction }: {
 
   useEffect(() => {
     currentOwner.current = owner;
+    quoteKey.current = null;
     setProof(null);
     dialog.current?.close();
     return () => { currentOwner.current = undefined; };
@@ -86,18 +88,24 @@ function TradeForm({ initialSide, owner, credentials, walletAction }: {
     if (!proof) return;
     const remaining = proof.expired ? 0 : quoteExpiry(proof) - Date.now();
     setExpired(remaining <= 0);
+    dialog.current?.showModal();
     if (remaining <= 0) return;
     const timer = setTimeout(() => setExpired(true), Math.min(remaining, 2_147_483_647));
     return () => clearTimeout(timer);
   }, [proof]);
+
+  function clearQuote() {
+    quoteKey.current = null;
+    setProof(null);
+    setError("");
+  }
 
   function selectSide(next: Side) {
     if (inFlight.current || next === side) return;
     setSide(next);
     setAmount("");
     setMinimum("");
-    setProof(null);
-    setError("");
+    clearQuote();
   }
 
   async function review(event: FormEvent<HTMLFormElement>) {
@@ -112,12 +120,18 @@ function TradeForm({ initialSide, owner, credentials, walletAction }: {
       const minOutAtomic = parseDecimalToAtomic(minimum, pair.output.decimals).toString();
       const auth = await credentials();
       if (currentOwner.current !== owner) return;
-      const result = await readiness.client.quote({ owner, side, amountAtomic, minOutAtomic }, auth, crypto.randomUUID());
+      quoteKey.current ??= crypto.randomUUID();
+      const result = await readiness.client.quote({ owner, side, amountAtomic, minOutAtomic }, auth, quoteKey.current);
       if (currentOwner.current !== owner) return;
+      quoteKey.current = null;
       setProof(result);
-      dialog.current?.showModal();
     } catch (cause) {
-      if (currentOwner.current === owner) setError(cause instanceof Error ? cause.message : "The quote is unavailable.");
+      if (currentOwner.current !== owner) return;
+      if (cause instanceof QuoteRequestError && ["BROKERAGE_DISABLED", "BROKERAGE_NOT_CONFIGURED"].includes(cause.code)) {
+        setReadiness({ kind: "disabled" });
+      } else {
+        setError(cause instanceof Error && cause.name === "Error" ? cause.message : "The quote is unavailable. Try again.");
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -141,16 +155,16 @@ function TradeForm({ initialSide, owner, credentials, walletAction }: {
           {side === "BUY" ? "USDC to spend" : "SOL to sell"}
           <span className={styles.amountField}>
             <input inputMode="decimal" placeholder="0.00" value={amount} maxLength={32} disabled={busy}
-              onChange={(event) => { setAmount(event.target.value); setProof(null); setError(""); }} />
-            <span>{pair.input.symbol}</span>
+              onChange={(event) => { setAmount(event.target.value); clearQuote(); }} />
+            <span aria-hidden="true">{pair.input.symbol}</span>
           </span>
         </label>
         <label className={styles.field}>
-          Minimum to receive
+          Minimum {pair.output.symbol} to receive
           <span className={styles.amountField}>
             <input inputMode="decimal" placeholder="0.00" value={minimum} maxLength={32} disabled={busy}
-              onChange={(event) => { setMinimum(event.target.value); setProof(null); setError(""); }} />
-            <span>{pair.output.symbol}</span>
+              onChange={(event) => { setMinimum(event.target.value); clearQuote(); }} />
+            <span aria-hidden="true">{pair.output.symbol}</span>
           </span>
         </label>
         {error && <p className={styles.error} role="alert">{error}</p>}
