@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { TravelConnectSignIn } from "@/components/ui/travel-connect-signin-1";
 import { useWalletSession } from "./wallet/wallet-provider";
+import signIn from "./sign-in.module.css";
 
 export function PatokMark() {
   return <Image className="workspace-logo" src="/icon.png" alt="" width={36} height={36} />;
@@ -14,24 +15,26 @@ export function PatokMark() {
 
 export function WorkspaceSignIn() {
   const { configured, ready, login } = useWalletSession();
-  return <main className="workspace-sign-in">
-    <section className="workspace-sign-in-art patok-signin-art" aria-labelledby="workspace-welcome">
-      <TravelConnectSignIn />
-      <Link className="workspace-identity" href="/"><PatokMark /> Patok</Link>
-      <div>
-        <h1 id="workspace-welcome">Know your price.<br />Set your minimum.</h1>
-        <p>Follow Solana markets and compare swap quotes with your own limit.</p>
+  return <main className={signIn.shell}>
+    <div className={signIn.card}>
+      <div className={signIn.art}>
+        <TravelConnectSignIn className={signIn.map} />
+        <Link className={signIn.brand} href="/"><Image src="/icon.png" alt="" width={38} height={38} />Patok</Link>
+        <p>Follow Solana markets and compare swap quotes.</p>
       </div>
-    </section>
-    <section className="workspace-sign-in-panel" aria-labelledby="workspace-sign-in-title">
-      <h2 id="workspace-sign-in-title">Sign in to Patok</h2>
-      <p>Open your Solana wallet and workspace.</p>
-      {configured ? <>
-        <button className="btn btn-primary" type="button" disabled={!ready} onClick={() => login("google")}>Continue with Google</button>
-        <button className="btn" type="button" disabled={!ready} onClick={() => login("email")}>Continue with email</button>
-      </> : <p role="status">Wallet sign-in is unavailable on this deployment.</p>}
-      <Link className="link" href="/apps?tab=market">Explore public markets</Link>
-    </section>
+      <section className={signIn.panel} aria-labelledby="workspace-sign-in-title">
+        <h1 id="workspace-sign-in-title">Welcome back</h1>
+        <p>Sign in to your Patok workspace.</p>
+        <button className={signIn.google} type="button" disabled={!configured || !ready} onClick={() => login("google")}>
+          <Image src="/tech/google.png" alt="" width={19} height={19} />
+          Continue with Google
+        </button>
+        <div className={signIn.divider}>or</div>
+        <button className={signIn.email} type="button" disabled={!configured || !ready} onClick={() => login("email")}>Continue with email</button>
+        {!configured && <p role="status">Sign-in is unavailable right now.</p>}
+        <Link className={signIn.marketLink} href="/apps?tab=market">Explore markets</Link>
+      </section>
+    </div>
   </main>;
 }
 

@@ -1,0 +1,68 @@
+
+.shell {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(130deg, #edf4ff, #e0e6fc);
+  color: #192238;
+}
+.card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 896px);
+  min-height: 600px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 42px #33487822, 0 3px 9px #33487816;
+}
+.art {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 28px;
+  background: linear-gradient(150deg, #eef3ff, #e2e7fc);
+}
+.map { display: block; width: min(100%, 390px); margin-bottom: 20px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: #303eb7; font-size: 32px; font-weight: 750; letter-spacing: -.05em; text-decoration: none; }
+.brand img { border-radius: 9px; }
+.art p { margin: 10px 0 0; color: #465471; text-align: center; font-size: 14px; }
+.panel { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: clamp(26px, 4vw, 52px); }
+.panel h1 { margin: 0; color: #192238; font-size: 34px; font-weight: 750; letter-spacing: -.045em; line-height: 1.12; }
+.panel > p { margin: 8px 0 25px; color: #4b5973; font-size: 14px; line-height: 1.55; }
+.google, .email {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #d4dbea;
+  border-radius: 8px;
+  background: #f7f9fd;
+  color: #182642;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.google:hover:enabled { border-color: #8393d0; background: #eef2ff; }
+.email { border-color: #4644cc; background: linear-gradient(110deg, #345dd0, #503ed0); color: #fff; }
+.email:hover:enabled { background: #383bb5; }
+.google:disabled, .email:disabled { opacity: .55; cursor: default; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 21px 0; color: #54617a; font-size: 12px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #dbe1ed; }
+.marketLink { align-self: center; margin-top: 20px; color: #344ab9; font-size: 13px; font-weight: 650; }
+.marketLink:hover { text-decoration: underline; }
+.shell :is(button, a):focus-visible { outline: 2px solid #4255d1; outline-offset: 4px; }
+@media (max-width: 640px) {
+  .shell { padding: 16px; }
+  .card { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .art { padding: 20px; }
+  .map { width: 190px; margin-bottom: 8px; }
+  .brand { font-size: 25px; }
+  .brand img { width: 29px; height: 29px; }
+  .panel { padding: 28px 22px; }
+  .panel h1 { font-size: 30px; }
+}
