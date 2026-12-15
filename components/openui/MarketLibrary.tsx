@@ -35,11 +35,16 @@ function PriceChart({ symbol }: { symbol: string }) {
   const point = points[index];
   const [x, y] = plotted[index];
 
+  const formatPrice = (value: number) => value.toLocaleString("en-US", {
+    style: "currency", currency: "USD", maximumFractionDigits: 5,
+  });
+
   return (
-    <div className="market-plot">
+    <>
+        <div className="market-plot">
       {active != null && (
         <div className="market-tooltip" aria-hidden="true" style={{ insetInlineStart: (x / width > 0.66 ? "auto" : "10px"), insetInlineEnd: (x / width > 0.66 ? "10px" : "auto") }}>
-          <strong>{point.p.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 5 })}</strong>
+          <strong>{formatPrice(point.p)}</strong>
           <time dateTime={new Date(point.t).toISOString()}>{new Date(point.t).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} UTC</time>
         </div>
       )}
@@ -89,6 +94,12 @@ function PriceChart({ symbol }: { symbol: string }) {
         </>}
       </svg>
     </div>
+    <dl className="market-range-stats">
+      <div><dt>Range high</dt><dd>{formatPrice(high)}</dd></div>
+      <div><dt>Range low</dt><dd>{formatPrice(low)}</dd></div>
+      <div><dt>Range change</dt><dd>{((points.at(-1)!.p / points[0].p - 1) * 100).toFixed(2)}%</dd></div>
+    </dl>
+    </>
   );
 }
 

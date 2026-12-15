@@ -34,7 +34,7 @@ Add `https://patok-app.vercel.app/mcp` as a Streamable HTTP MCP server. For loca
 
 Ask “Show me the SOL price and 7-day chart” to call `market_view`, or use `patok_home` for the menu. Quote tools are `prepare_swap`, `refresh_swap_quote`, and `get_swap_review`. For example, ask “Review an indicative quote for 0.1 SOL with a minimum of 5.45 USDC.”
 
-MCP Apps hosts can render Patok's OpenUI Lang market and quote cards in chat. Use the chart range buttons to reload market data or Refresh quote to review a new Jupiter revision. All MCP clients still receive text, structured data, and a link to the web app.
+MCP Apps hosts can render Patok's OpenUI Lang dashboard and its market and quote cards in chat. Call `patok_home` to open the dashboard. Use the chart range buttons to reload market data or Refresh quote to review a new Jupiter revision. All MCP clients still receive text, structured data, and a link to the web app.
 
 Reviews live in the current process. A serverless cold start or another deployment instance can make a review URL or refresh unavailable. Create a new review if the server cannot find it. The quote freshness window is 60 seconds.
 

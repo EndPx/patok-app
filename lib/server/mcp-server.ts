@@ -51,11 +51,13 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "patok_home",
     {
+      _meta: patokAppMeta,
       title: "Open Patok",
-      description: "Show the Patok menu and browser links.",
+      description: "Open the Patok market dashboard and menu for market data, quote reviews, wallet and receipts.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -68,7 +70,18 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
       };
       return {
         content: [{ type: "text", text: `Market: ${menu.market}\nReview Quote: ${menu.reviewQuote}\nReceipts: ${menu.receipts} (no settlements)\nWallet: ${menu.wallet}` }],
-        structuredContent: menu,
+        structuredContent: {
+          ...menu,
+          openUi: {
+            kind: "home",
+            program: 'root = Dashboard(@DashboardNavigate("market"), @DashboardNavigate("review"), @DashboardNavigate("wallet"), @DashboardNavigate("receipts"))',
+          },
+          dashboard: await getMarketSnapshot("7d", "SOL").then((snapshot) => ({
+            ...snapshot,
+            openUi: buildMarketOpenUiProgram(snapshot),
+            viewUrl: baseUrl + "/apps?asset=SOL&range=7d",
+          })).catch(() => null),
+        },
       };
     },
   );

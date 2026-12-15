@@ -36,7 +36,7 @@ try {
   if (requireMcpApp) {
     const uri = tools.find(({ name }) => name === "market_view")._meta?.ui?.resourceUri;
     assert.match(uri ?? "", /^ui:\/\/patok\//);
-    for (const name of ["prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
+    for (const name of ["patok_home", "prepare_swap", "refresh_swap_quote", "get_swap_review"]) {
       assert.equal(tools.find((tool) => tool.name === name)._meta?.ui?.resourceUri, uri);
     }
     const resource = (await client.readResource({ uri })).contents[0];
@@ -47,6 +47,10 @@ try {
   const home = await client.callTool({ name: "patok_home", arguments: {} });
   assert.ok(!home.isError && home.structuredContent?.receipts);
   assert.equal(new URL(home.structuredContent.wallet).pathname, "/apps/wallet");
+  if (requireMcpApp) {
+    assert.match(home.structuredContent.openUi.program, /^root = Dashboard\(/);
+    assert.match(home.structuredContent.dashboard.openUi.program, /^root = MarketCard\(/);
+  }
   const unknownAddress = await client.callTool({ name: "wallet_view", arguments: { address: "invalid" } });
   assert.equal(unknownAddress.isError, true);
   const publicAddress = process.env.SMOKE_PUBLIC_SOLANA_ADDRESS;

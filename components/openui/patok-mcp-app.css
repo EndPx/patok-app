@@ -49,3 +49,84 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .proof-row-emphasis .proof-row-value { font-weight: 700; }
 .open-patok { margin: 8px 0 2px; }
 .status { margin: 8px 0; }
+
+.patok-dashboard {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  gap: clamp(12px, 2.2vw, 24px);
+  padding: clamp(10px, 2.4vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 60%),
+    var(--surface);
+}
+.dashboard-rail, .dashboard-watch, .dashboard-quote-form {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+.dashboard-rail { align-self: start; padding: 12px; }
+.dashboard-brand { display: flex; align-items: center; gap: 9px; margin: 1px 0 18px; }
+.dashboard-brand span {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  color: white; font-weight: 800; background: linear-gradient(140deg,#7975ff,#3731b6);
+  box-shadow: 0 1px 12px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.dashboard-rail nav { display: grid; gap: 5px; }
+.dashboard-rail button, .dashboard-watch button {
+  display: flex; width: 100%; align-items: center; gap: 8px; min-height: 38px; padding: 7px 9px;
+  text-align: start; font-size: 13px; color: var(--text); background: transparent; border: 1px solid transparent;
+  border-radius: 9px;
+}
+.dashboard-rail button:hover, .dashboard-watch button:hover, .dashboard-rail [aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.dashboard-rail [aria-current="page"] svg { color: var(--accent); }
+.dashboard-outbound { margin-inline-start: auto; color: var(--subtle); }
+.dashboard-content { min-width: 0; }
+.dashboard-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.dashboard-title h1 { margin: 0; font-size: clamp(20px, 3.5vw, 30px); line-height: 1.12; letter-spacing: -.025em; }
+.dashboard-title .dashboard-expand { display: flex; align-items: center; gap: 5px; margin: 0; }
+.dashboard-columns { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(157px, 1fr); gap: clamp(10px, 1.8vw, 18px); }
+.dashboard-main { min-width: 0; }
+.dashboard-main .market-card, .dashboard-main .patok-proof { background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.dashboard-watch { padding: 13px; }
+.dashboard-watch h2 { margin: 0 0 12px; font-size: 13px; }
+.dashboard-watch ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+.dashboard-watch button { justify-content: space-between; align-items: start; background: color-mix(in srgb, var(--surface) 85%, var(--border)); }
+.dashboard-watch button span { display: grid; text-align: end; font-variant-numeric: tabular-nums; }
+.dashboard-watch small { font-size: 11px; }
+.dashboard-quote-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; align-items: end;
+  padding: 12px; margin-bottom: 10px; color: var(--subtle); font-size: 12px;
+}
+.dashboard-quote-form label { display: grid; gap: 4px; }
+.dashboard-quote-form input {
+  width: 100%; box-sizing: border-box; appearance: none; border-radius: 8px; background: var(--surface);
+  border: 1px solid var(--border); padding: 8px; color: var(--text); font: inherit;
+}
+.dashboard-quote-form button {
+  justify-self: start; grid-column: 1 / -1; min-height: 32px; border-radius: 8px; padding: 6px 10px;
+  border: 1px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700;
+}
+@media (max-width: 768px) {
+  .patok-dashboard { grid-template-columns: 140px minmax(0, 1fr); }
+  .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-watch ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-watch button { flex-wrap: wrap; }
+}
+@media (max-width: 520px) {
+  .patok-dashboard { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-rail { padding: 9px; }
+  .dashboard-brand { margin-bottom: 8px; }
+  .dashboard-rail nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-rail button { padding-inline: 7px; }
+}
+
+.market-range-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.market-range-stats div { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; }
+.market-range-stats dt { color: var(--subtle); font-size: 11px; }
+.market-range-stats dd { margin: 2px 0 0; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
