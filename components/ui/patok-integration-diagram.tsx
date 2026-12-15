@@ -31,7 +31,7 @@ export function IntegrationDiagram() {
     <figure className={styles.diagram} aria-label="Patok and its integrations">
       <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          <linearGradient id="patok-connection" x1="0%" x2="100%">
+          <linearGradient id="patok-connection" gradientUnits="userSpaceOnUse" x1="0" x2="1000" y1="0" y2="0">
             <stop stopColor="#8580ff" />
             <stop offset="50%" stopColor="#cac6ff" />
             <stop offset="100%" stopColor="#8580ff" />
