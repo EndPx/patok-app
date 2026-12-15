@@ -17,6 +17,7 @@ import {
 } from "@/lib/client/format";
 import { SolanaNetwork } from "./SolanaNetwork";
 import { PriceChart } from "./PriceChart";
+import { TokenIcon } from "./TokenIcon";
 
 export type CreateReviewValues = {
   amountAtomic: string;
@@ -244,7 +245,7 @@ export function MarketView({
                       }}
                       aria-describedby="swap-prompt-preview"
                     />
-                    <span className="input-suffix">SOL</span>
+                    <span className="input-suffix"><TokenIcon symbol="SOL" small /> SOL</span>
                   </div>
                 </div>
                 <div>
@@ -264,7 +265,7 @@ export function MarketView({
                         setFormError(null);
                       }}
                     />
-                    <span className="input-suffix">USDC</span>
+                    <span className="input-suffix"><TokenIcon symbol="USDC" small /> USDC</span>
                   </div>
                 </div>
               </div>
@@ -325,7 +326,7 @@ export function MarketView({
               const item = snapshot?.assets.find((entry) => entry.symbol === symbol);
               return <button key={symbol} type="button" className="watch-row"
                 aria-pressed={asset === symbol} onClick={() => onAssetChange(symbol)}>
-                <span className="asset-icon" aria-hidden="true">{symbol === "SOL" ? "≋" : symbol === "USDC" ? "$" : "J"}</span>
+                <TokenIcon symbol={symbol} />
                 <span><strong>{symbol}</strong><small>{ASSETS[symbol].name}</small></span>
                 <span className="watch-value"><strong>{fmtPriceUsd(item?.priceUsd)}</strong>
                   <small className={(item?.change24hPct ?? 0) > 0 ? "watch-up" : undefined}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TokenIcon } from "./TokenIcon";
 import { useEffect, useState, type FormEvent } from "react";
 import { ASSETS } from "@/lib/domain/assets";
 import { formatAtomicId } from "@/lib/domain/atomic";
@@ -261,9 +262,9 @@ export function ReviewView({
 
       <section className="quote-overview overview-card" aria-label="Current quote">
         <div className="quote-pair">
-          <div><span>From</span><strong>{formatInputDecimal(review.amountSol)} SOL</strong></div>
+          <div><span>From</span><strong className="token-value"><TokenIcon symbol="SOL" small />{formatInputDecimal(review.amountSol)} SOL</strong></div>
           <span aria-hidden="true" className="quote-direction">→</span>
-          <div><span>Receive estimate</span><strong>{usdc(latest.quote.outAmountAtomic)} USDC</strong></div>
+          <div><span>Receive estimate</span><strong className="token-value"><TokenIcon symbol="USDC" small />{usdc(latest.quote.outAmountAtomic)} USDC</strong></div>
         </div>
         <dl className="quote-limits">
           <div><dt>Quoted minimum</dt><dd>{usdc(latest.quote.otherAmountThresholdAtomic)} USDC</dd></div>

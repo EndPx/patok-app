@@ -91,8 +91,8 @@ export function MarketSnapshot({ points, range, symbol }: {
           }}>
           <defs>
             <linearGradient id={gradient} x2="0" y2="1">
-              <stop stopColor="var(--accent)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+              <stop stopColor="var(--chart-1)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0, 0.5, 1].map((fraction) => {
@@ -105,15 +105,15 @@ export function MarketSnapshot({ points, range, symbol }: {
           {segments.map((segment) => {
             const start = segment[0];
             const end = segment[segment.length - 1];
-            if (segment.length === 1) return <circle key={start.t} cx={x(start.t)} cy={y(start.p)} r="2" fill="var(--accent)" />;
+            if (segment.length === 1) return <circle key={start.t} cx={x(start.t)} cy={y(start.p)} r="2" fill="var(--chart-1)" />;
             const line = segment.map(({ t, p }, i) => `${i ? "L" : "M"}${x(t)},${y(p)}`).join(" ");
             return <g key={start.t}>
               <path d={`${line} L${x(end.t)},${BOTTOM} L${x(start.t)},${BOTTOM} Z`} fill={`url(#${gradient})`} />
-              <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+              <path d={line} fill="none" stroke="var(--chart-1)" strokeWidth="2" strokeLinejoin="round" />
             </g>;
           })}
           <line x1={x(selected.t)} x2={x(selected.t)} y1={TOP} y2={BOTTOM} stroke="var(--muted)" strokeDasharray="3 4" />
-          <circle cx={x(selected.t)} cy={y(selected.p)} r="4" fill="var(--canvas)" stroke="var(--accent)" strokeWidth="2" />
+          <circle cx={x(selected.t)} cy={y(selected.p)} r="4" fill="var(--canvas)" stroke="var(--chart-1)" strokeWidth="2" />
           {[0, 0.5, 1].map((fraction) => {
             const t = first + (last - first) * fraction;
             return <text key={fraction} className="chart-axis-label" x={x(t)} y={HEIGHT - 7}
