@@ -6,6 +6,7 @@ import { MarketPoints, marketOpenUiLibrary } from "./MarketLibrary";
 import { DashboardContext, homeOpenUiLibrary, type DashboardPanel } from "./HomeLibrary";
 import { dataOpenUiLibrary } from "./DataLibrary";
 import { patokOpenUiLibrary } from "./PatokLibrary";
+import { PortfolioData, formatPortfolioUsd, portfolioOpenUiLibrary, portfolioSchema, type PortfolioSnapshot } from "./PortfolioLibrary";
 
 type MarketPoint = { t: number; p: number };
 type WatchAsset = { symbol: "SOL" | "JUP" | "USDC"; price: number | null; change: number | null; stale: boolean };
@@ -16,7 +17,7 @@ type AppView = {
   points: MarketPoint[];
   assets: WatchAsset[];
   count: number | null;
-  totalUsd: number | null;
+  portfolio?: PortfolioSnapshot;
   reviewId: string | null;
   expiresAt: number | null;
 };
@@ -66,7 +67,7 @@ function viewFromResult(result: unknown): AppView | null {
         });
       }
     }
-    return { kind, program, points, assets, count: null, totalUsd: null, reviewId: null, expiresAt: null };
+    return { kind, program, points, assets, count: null, reviewId: null, expiresAt: null };
   }
   if (kind === "review" && typeof data.reviewId === "string") {
     const review = record(data.review);
@@ -75,13 +76,19 @@ function viewFromResult(result: unknown): AppView | null {
     const expiresAt = typeof capturedAt === "string" && typeof windowSeconds === "number"
       ? Date.parse(capturedAt) + windowSeconds * 1000
       : NaN;
-    return { kind, program, points: [], assets: [], count: null, totalUsd: null, reviewId: data.reviewId, expiresAt: Number.isFinite(expiresAt) ? expiresAt : null };
+    return { kind, program, points: [], assets: [], count: null, reviewId: data.reviewId, expiresAt: Number.isFinite(expiresAt) ? expiresAt : null };
+  }
+  if (kind === "portfolio") {
+    const portfolio = portfolioSchema.safeParse(data.portfolio);
+    if (portfolio.success && typeof data.portfolioProgram === "string" && data.portfolioProgram.length < 2_000) {
+      return { kind, program: data.portfolioProgram, points: [], assets: [], count: null,
+        reviewId: null, expiresAt: null, portfolio: portfolio.data };
+    }
   }
   if (kind === "crypto" || kind === "stocks" || kind === "portfolio" || kind === "activity") {
     return {
       kind, program, points: [], assets: [], reviewId: null, expiresAt: null,
       count: amountOrNull(record(data.activity).count ?? data.count),
-      totalUsd: amountOrNull(record(data.portfolio).totalUsd),
     };
   }
   return null;
@@ -147,6 +154,11 @@ function PatokApp() {
       }
       if (next?.kind === "market") setLastMarket(next);
       if (next?.kind === "review") setLastReview(next);
+      if (next?.portfolio) {
+        setWalletAddress(next.portfolio.address);
+        setPortfolio(next);
+        setActivity(null);
+      }
     };
     app.onhostcontextchanged = applyHostContext;
     app.onteardown = async () => ({});
@@ -175,7 +187,7 @@ function PatokApp() {
     }
   }, [view]);
 
-  async function callTool(name: string, args: Record<string, string>) {
+  async function callTool(name: string, args: Record<string, string>, showResult = true) {
     const app = connection.current;
     if (!app || active.current) return;
     active.current = true;
@@ -186,7 +198,7 @@ function PatokApp() {
       const next = viewFromResult(result);
       if (result.isError || !next) throw new Error("Patok tool failed");
       setRenderError(false);
-      setView(next);
+      if (showResult) setView(next);
       if (next.kind === "market") setLastMarket(next);
       if (next.kind === "review") setLastReview(next);
       if (next.kind === "portfolio") setPortfolio(next);
@@ -239,6 +251,25 @@ function PatokApp() {
               void callTool("refresh_swap_quote", { reviewId: event.params.reviewId });
             }
           }} />
+      ) : view.portfolio ? (
+        <PortfolioData.Provider value={view.portfolio}>
+          <Renderer key={view.portfolio.address} library={portfolioOpenUiLibrary} response={view.program}
+            onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))}
+            onAction={(event) => {
+              if (event.type === "PortfolioWallet" && event.params.address === view.portfolio?.address) {
+                const target = event.params.view;
+                if (target === "activity") {
+                  setSection(target);
+                  setView(activity);
+                }
+                void callTool("account_snapshot", { address: event.params.address, view: target });
+              } else if (event.type === "PortfolioChart") {
+                setSection("market");
+                setView(lastMarket);
+                void callTool("market_view", { chartAsset: event.params.symbol, range: "7d" });
+              }
+            }} />
+        </PortfolioData.Provider>
       ) : (
         <Renderer library={dataOpenUiLibrary} response={view.program}
           onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))} />
@@ -299,13 +330,47 @@ function PatokApp() {
     </>
   ) : null;
 
+  function openPanel(target: DashboardPanel) {
+    if (active.current) return;
+    setError(null);
+    setRenderError(false);
+    setSection(target);
+    if (target === "market") setView(lastMarket);
+    else if (target === "review") setView(lastReview);
+    else if (target === "crypto" || target === "stocks") {
+      setView(null);
+      void callTool("asset_catalog", { market: target });
+    } else {
+      const saved = target === "portfolio" ? portfolio : activity;
+      setView(saved);
+      if (!saved && walletAddress) void callTool("account_snapshot", { address: walletAddress, view: target });
+    }
+  }
+
+  const walletTotal = portfolio?.portfolio?.totalUsd;
   const dashboardSummary = (
-    <dl className="dashboard-summary" aria-label="Dashboard totals">
-      <div><dt>Crypto assets</dt><dd>{dashboard?.cryptoCount ?? "—"}</dd></div>
-      <div><dt>Stock tokens</dt><dd>{dashboard?.stockCount ?? "—"}</dd></div>
-      <div><dt>Tracked portfolio</dt><dd>{portfolio?.totalUsd == null ? "—" : portfolio.totalUsd.toLocaleString("en-US", { style: "currency", currency: "USD" })}</dd></div>
-      <div><dt>Recent activity</dt><dd>{activity?.count ?? "—"}</dd></div>
-    </dl>
+    <div className="dashboard-summary" role="group" aria-label="Dashboard shortcuts">
+      <button type="button" disabled={pending} onClick={() => openPanel("crypto")}>
+        <span>Crypto assets</span><strong>{dashboard?.cryptoCount ?? "—"}</strong>
+      </button>
+      <button type="button" disabled={pending} onClick={() => openPanel("stocks")}>
+        <span>Stock tokens</span><strong>{dashboard?.stockCount ?? "—"}</strong>
+      </button>
+      <button type="button" disabled={pending} onClick={() => openPanel("portfolio")}>
+        <span>Tracked portfolio</span><strong>{walletTotal != null ? formatPortfolioUsd(walletTotal) : walletAddress ? "View status" : "Look up wallet"}</strong>
+      </button>
+      <button type="button" disabled={pending} onClick={() => openPanel("activity")}>
+        <span>Recent activity</span><strong>{activity?.count ?? (walletAddress ? "View activity" : "Look up wallet")}</strong>
+      </button>
+    </div>
+  );
+
+  const dashboardWallet = walletAddress && (
+    <div className="dashboard-wallet">
+      <span>Tracked wallet <code title={walletAddress}>{walletAddress.slice(0, 6)}…{walletAddress.slice(-6)}</code></span>
+      <button type="button" className="mcp-button" disabled={pending} onClick={() =>
+        void callTool("account_snapshot", { address: walletAddress, view: "portfolio" }, false)}>Refresh balance</button>
+    </div>
   );
 
   const controls = <>
@@ -320,7 +385,7 @@ function PatokApp() {
         <DashboardContext.Provider value={{
           active: section,
           main: <>
-            {section === "market" && dashboardSummary}
+            {section === "market" && <>{dashboardSummary}{dashboardWallet}</>}
             {section === "review" && quoteForm}
             {(section === "portfolio" || section === "activity") && walletLookup}
             {view?.kind === section && toolPanel}
@@ -347,21 +412,15 @@ function PatokApp() {
               openDashboardLink(dashboard[target]);
               return;
             }
-            setError(null);
-            setRenderError(false);
-            setSection(target);
-            if (target === "market") setView(lastMarket);
-            else if (target === "review") setView(lastReview);
-            else if (target === "crypto" || target === "stocks") {
-              setView(null);
-              void callTool("asset_catalog", { market: target });
-            } else setView(target === "portfolio" ? portfolio : activity);
+            openPanel(target);
           }} onError={(errors) => {
             if (errors.some(({ severity }) => severity !== "warning")) setError("Patok could not render the dashboard.");
           }} />
         </DashboardContext.Provider>
       ) : <>
         {!view && !error && <p role="status">Loading Patok…</p>}
+        {portfolio && portfolio !== view && <button className="mcp-button" type="button" disabled={pending}
+          onClick={() => setView(portfolio)}>Back to portfolio</button>}
         {toolPanel}
         {controls}
       </>}

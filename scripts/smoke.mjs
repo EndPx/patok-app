@@ -70,6 +70,17 @@ try {
     assert.equal(wallet.structuredContent.address, publicAddress);
     assert.equal(wallet.structuredContent.commitment, "finalized");
     assert.match(wallet.structuredContent.lamports, /^\d+$/);
+    if (requireMcpApp) {
+      const result = await client.callTool({ name: "account_snapshot", arguments: { address: publicAddress, view: "portfolio" } });
+      assert.ok(!result.isError, JSON.stringify(result.content));
+      const { portfolio, portfolioProgram } = result.structuredContent;
+      assert.equal(portfolio.address, publicAddress);
+      assert.deepEqual(portfolio.assets.map(({ symbol }) => symbol), ["SOL", "JUP", "USDC"]);
+      assert.match(portfolioProgram, /^root = PortfolioCard\(/);
+      assert.equal(portfolioProgram.split(JSON.stringify(publicAddress)).length, 3);
+      assert.equal(portfolio.totalUsd !== null, portfolio.complete);
+      console.log("Portfolio", { trackedAssets: portfolio.assets.length, complete: portfolio.complete });
+    }
     console.log("Wallet", wallet.structuredContent);
   }
   const view = await client.callTool({ name: "market_view", arguments: { chartAsset: "SOL", range: "7d" } });

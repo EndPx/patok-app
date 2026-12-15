@@ -44,6 +44,12 @@ function panelResult(kind: "crypto" | "stocks" | "portfolio" | "activity", panel
   };
 }
 
+function portfolioProgram(address: string) {
+  const wallet = JSON.stringify(address);
+  return "root = PortfolioCard(@PortfolioWallet(" + wallet + ', "portfolio"), @PortfolioWallet(' +
+    wallet + ', "activity"), @PortfolioChart("SOL"), @PortfolioChart("JUP"), @PortfolioChart("USDC"))';
+}
+
 function failed(message: string) {
   return { isError: true, content: [{ type: "text" as const, text: message }] };
 }
@@ -104,7 +110,7 @@ export function registerDashboardTools(server: McpServer) {
             const weight = portfolio.totalUsd && asset.valueUsd !== null ? 100 * asset.valueUsd / portfolio.totalUsd : null;
             return { values: [asset.symbol, asset.amount ?? "Unavailable", price(asset.valueUsd), weight === null ? "—" : weight.toFixed(1) + "%"] };
           }),
-        }, { portfolio });
+        }, { portfolio, portfolioProgram: portfolioProgram(portfolio.address) });
       }
 
       const activity = await getSolanaActivity(address);
