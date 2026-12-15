@@ -1,148 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
-import RadialOrbitalTimeline, { type OrbitItem } from "./avara-radial-orbital-timeline";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { Check, Copy } from "lucide-react";
+import styles from "@/app/landing.module.css";
 
-type CopyStatus = "idle" | "copied" | "failed";
-
-function AgentLogo({ src, alt }: { src: string; alt: string }) {
-  return <img src={src} alt={alt} className="size-full object-contain p-1.5" loading="lazy" />;
-}
+const clients = [
+  {
+    name: "Codex", id: "codex", image: "/agents/codex.png",
+    steps: [
+      ["Add Patok", "codex mcp add patok --url https://patok-app.vercel.app/mcp"],
+      ["Add the sign-in endpoint (optional)", "codex mcp add patok-oauth --url https://patok-app.vercel.app/api/mcp"],
+      ["Sign in to the optional endpoint", "codex mcp login patok-oauth"],
+    ],
+  },
+  {
+    name: "Claude Code", id: "claude-code", image: "/agents/claude.png",
+    steps: [["Add Patok", "claude mcp add --transport http patok https://patok-app.vercel.app/mcp"]],
+  },
+  {
+    name: "OpenCode", id: "opencode", image: "/agents/opencode.png",
+    steps: [["Add Patok", "opencode mcp add patok --url https://patok-app.vercel.app/mcp"]],
+  },
+];
 
 function CommandBlock({ label, command }: { label: string; command: string }) {
-  const [status, setStatus] = useState<CopyStatus>("idle");
+  const [status, setStatus] = useState("");
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(command);
-      setStatus("copied");
+      setStatus("Command copied.");
     } catch {
-      setStatus("failed");
+      setStatus("Select and copy the command.");
     }
   }
 
   return (
-    <div className="patok-command">
-      <div className="patok-command-head">
-        <span className="patok-command-label">{label}</span>
-        <button type="button" className="patok-command-copy" onClick={() => void copy()}>
-          {status === "copied" ? (
-            <Check size={13} aria-hidden="true" />
-          ) : (
-            <Copy size={13} aria-hidden="true" />
-          )}
-          Copy
+    <div className={styles.command}>
+      <div>
+        <strong>{label}</strong>
+        <button type="button" onClick={() => void copy()} aria-label={`Copy command: ${label}`}>
+          {status === "Command copied." ? <Check size={14} /> : <Copy size={14} />} Copy
         </button>
       </div>
-      <pre className="patok-command-code">
-        <code>{command}</code>
-      </pre>
-      {status === "copied" && (
-        <p className="patok-command-status" role="status">
-          Command copied.
-        </p>
-      )}
-      {status === "failed" && (
-        <p className="patok-command-status patok-command-status-error" role="alert">
-          Clipboard unavailable. Select and copy the command.
-        </p>
-      )}
+      <pre><code>{command}</code></pre>
+      <small role="status">{status}</small>
     </div>
   );
 }
-
-function AgentNote({ children }: { children: ReactNode }) {
-  return <p className="patok-agent-note">{children}</p>;
-}
-
-const items: OrbitItem[] = [
-  {
-    id: "codex",
-    title: "Codex",
-    subtitle: "OAuth or public /mcp",
-    description: "Add the OAuth-protected endpoint, then sign in with Patok.",
-    logo: <AgentLogo src="/agents/codex.png" alt="" />,
-    content: (
-      <div className="patok-agent-steps">
-        <CommandBlock
-          label="1 · Add OAuth server"
-          command="codex mcp add patok-oauth --url https://patok-app.vercel.app/api/mcp"
-        />
-        <CommandBlock label="2 · Sign in" command="codex mcp login patok-oauth" />
-        <AgentNote>
-          OAuth requires agent access to be configured on the deployment. The public{" "}
-          <code>/mcp</code> endpoint <code>https://patok-app.vercel.app/mcp</code> is also available
-          for unauthenticated read-only access. Patok&apos;s OAuth client flow has not been
-          verified with every client.
-        </AgentNote>
-      </div>
-    ),
-  },
-  {
-    id: "claude-code",
-    title: "Claude Code",
-    subtitle: "Public Streamable HTTP",
-    description: "Register Patok's public MCP endpoint as an HTTP server.",
-    logo: <AgentLogo src="/agents/claude.png" alt="" />,
-    content: (
-      <div className="patok-agent-steps">
-        <CommandBlock
-          label="Add Patok"
-          command="claude mcp add --transport http patok https://patok-app.vercel.app/mcp"
-        />
-        <AgentNote>
-          Uses the public <code>/mcp</code> endpoint. No OAuth client flow is claimed here.
-        </AgentNote>
-      </div>
-    ),
-  },
-  {
-    id: "opencode",
-    title: "OpenCode",
-    subtitle: "Remote MCP server",
-    description: "Add the remote server with OpenCode's current MCP CLI syntax.",
-    logo: <AgentLogo src="/agents/opencode.png" alt="" />,
-    content: (
-      <div className="patok-agent-steps">
-        <CommandBlock
-          label="Add Patok"
-          command="opencode mcp add patok --url https://patok-app.vercel.app/mcp"
-        />
-        <AgentNote>
-          Matches OpenCode&apos;s documented remote-server syntax. Run{" "}
-          <code>opencode mcp list</code> to check the connection.
-        </AgentNote>
-      </div>
-    ),
-  },
-];
 
 export function AgentTutorial() {
+  const [active, setActive] = useState(0);
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = ({ ArrowLeft: index - 1, ArrowUp: index - 1, ArrowRight: index + 1, ArrowDown: index + 1, Home: 0, End: clients.length - 1 })[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = (next + clients.length) % clients.length;
+    setActive(target);
+    refs.current[target]?.focus();
+  }
+
   return (
-    <div className="patok-agents">
-      <RadialOrbitalTimeline
-        items={items}
-        eyebrow="Agent setup"
-        title="Connect your agent in one command"
-        description="Pick Codex, Claude Code, or OpenCode on the orbit or from the list. Copy its MCP command, then manage connections on the agents pages."
-        hub={{ label: "Patok", caption: "MCP" }}
-        rings={2}
-        autoRotate
-      />
-      <div className="patok-agents-foot">
-        <p>
-          Patok exposes read-only market, chart, wallet, and quote-review tools over Streamable HTTP
-          MCP. Nothing here signs or broadcasts a transaction.
-        </p>
-        <Link className="patok-agent-link" href="/apps?tab=agents">
-          Open agent setup in Patok
-          <ExternalLink size={14} aria-hidden="true" />
-        </Link>
+    <div className={styles.agentBlock}>
+      <div className={styles.clientTabs} role="tablist" aria-label="Agent client">
+        {clients.map((client, index) => (
+          <button key={client.id} type="button" ref={(element) => { refs.current[index] = element; }}
+            role="tab" id={`agent-${client.id}`} aria-selected={active === index} aria-controls={`setup-${client.id}`}
+            tabIndex={active === index ? 0 : -1} onKeyDown={(event) => navigate(event, index)} onClick={() => setActive(index)}>
+            <span><img src={client.image} alt="" width={24} height={24} /></span>
+            {client.name}
+          </button>
+        ))}
       </div>
+      <div className={styles.setupPanels}>
+        {clients.map((client, index) => (
+          <div key={client.id} className={styles.setupPanel} role="tabpanel" id={`setup-${client.id}`}
+            aria-labelledby={`agent-${client.id}`} inert={index !== active} aria-hidden={index !== active}>
+            {client.steps.map(([label, command]) => <CommandBlock key={label} label={label} command={command} />)}
+          </div>
+        ))}
+      </div>
+      <Link className={styles.agentLink} href="/apps?tab=agents">Manage agents in Patok ↗</Link>
     </div>
   );
 }
-
-export default AgentTutorial;

@@ -26,11 +26,7 @@ export function Footer16() {
             <span id="patok-footer-title">PATOK</span>
           </Link>
           <p>
-            Read-only Solana market research, tokenized-stock catalogs, and indicative quote review
-            for people and AI agents. No settled transactions.
-          </p>
-          <p className="patok-footer-endpoint">
-            Public MCP endpoint <code>https://patok-app.vercel.app/mcp</code>
+            Follow Solana markets, browse tokenized stocks, and review swap quotes.
           </p>
         </div>
 
