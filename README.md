@@ -20,7 +20,7 @@ npm run dev
 
 Open http://localhost:3000. The environment variables in `.env.example` are optional for the public provider tiers. On Vercel, set `COINGECKO_API_KEY` and `COINGECKO_API_PLAN` in the Patok project environment, then redeploy. Use `demo` with a Demo key or `pro` with a Pro key. Keep keys server-side. Trending pools require a key with access to CoinGecko Onchain.
 
-## How CoinGecko is used
+## How the CoinGecko API is used
 
 Patok uses `/simple/price` for reference prices and 24-hour changes, and `/coins/{id}/market_chart` for sampled 24H, 7D and 30D charts. The watchlist covers SOL, JUP and USDC. The trending-pools card uses `/onchain/networks/solana/trending_pools` and shows an unavailable state if the provider rejects the request.
 
@@ -37,6 +37,14 @@ Ask “Show me the SOL price and 7-day chart” to call `market_view`, or use `p
 MCP Apps hosts can render Patok's OpenUI Lang dashboard and its market and quote cards in chat. Call `patok_home` to open the dashboard, browse Crypto and Stocks, or enter a public Solana address in Portfolio or Activity. Portfolio covers native SOL, Jupiter, and USDC. Use the chart range buttons to reload market data or Refresh quote to review a new Jupiter revision. All MCP clients still receive text, structured data, and a link to the web app.
 
 Reviews live in the current process. A serverless cold start or another deployment instance can make a review URL or refresh unavailable. Create a new review if the server cannot find it. The quote freshness window is 60 seconds.
+
+## In ChatGPT
+
+![Patok dashboard with the Solana price chart inside a ChatGPT conversation](docs/screenshots/chatgpt-dashboard.png)
+
+![Tokenized stocks and seven-day price trends in the Patok panel](docs/screenshots/chatgpt-stocks.png)
+
+For Long Tail, Patok added the public CoinGecko and Solana workspace, MCP market and quote tools, and the interactive OpenUI Lang dashboard in chat. The demo uses a live CoinGecko market snapshot and an indicative Jupiter quote. A wallet signature is never needed for this demo.
 
 ## Verify
 
