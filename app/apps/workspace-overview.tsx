@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { TravelConnectSignIn } from "@/components/ui/travel-connect-signin-1";
 import type { ReviewDto } from "@/lib/server/review-service";
 import { useWalletSession } from "./wallet/wallet-provider";
 
@@ -15,7 +16,8 @@ export function PatokMark() {
 export function WorkspaceSignIn() {
   const { configured, ready, login } = useWalletSession();
   return <main className="workspace-sign-in">
-    <section className="workspace-sign-in-art" aria-labelledby="workspace-welcome">
+    <section className="workspace-sign-in-art patok-signin-art" aria-labelledby="workspace-welcome">
+      <TravelConnectSignIn />
       <Link className="workspace-identity" href="/"><PatokMark /> Patok</Link>
       <div>
         <h1 id="workspace-welcome">Know your price.<br />Set your minimum.</h1>
