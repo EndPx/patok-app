@@ -25,6 +25,7 @@ if (!existsSync(appPath)) {
 const appHtml = readFileSync(appPath, "utf8");
 
 const now = "2026-12-16T00:00:00.000Z";
+const RANGE_LABELS = { "24h": "24H", "7d": "7D", "30d": "1M", "90d": "3M", "1y": "1Y" };
 const zeroToTen = Array.from({ length: 10 }, (_, index) => ({
   t: 1_780_000_000_000 + index * 3_600_000,
   p: 140 + index,
@@ -104,7 +105,7 @@ function detailFor(market, asset, range = "7d") {
     rank: stock ? null : 1,
     priceKind: stock ? "token" : "market",
     range: stock ? "7d" : range,
-    rangeLabel: stock ? "7D" : range.toUpperCase(),
+    rangeLabel: stock ? "7D" : RANGE_LABELS[range] ?? range.toUpperCase(),
     points: chartAvailable ? zeroToTen.map(({ t, p }) => ({ t, p })) : [],
     chartAvailable,
     historyNote: chartAvailable ? null : "7-day token price history is unavailable.",
@@ -193,6 +194,16 @@ const directDetailResult = {
     openUi: { kind: "detail", program: 'root = MarketExplorer("crypto", "bitcoin")' },
   },
 };
+const directStockDetail = detailFor("stocks", stocksAssets[0], "7d");
+const directStockDetailResult = {
+  content: [{ type: "text", text: "Nvidia standalone detail fixture" }],
+  structuredContent: {
+    market: "stocks",
+    id: "nvidia",
+    detail: directStockDetail,
+    openUi: { kind: "detail", program: 'root = MarketExplorer("stocks", "nvidia")' },
+  },
+};
 
 const harnessHtml = `<!doctype html>
 <html lang="en">
@@ -215,13 +226,15 @@ const harnessHtml = `<!doctype html>
 </header>
 <iframe id="app" title="Patok MCP App"></iframe>
 <script>
-const FIXTURES = ${JSON.stringify({ catalogs, homeResult, legacyResult, directDetailResult })};
+const FIXTURES = ${JSON.stringify({ catalogs, homeResult, legacyResult, directDetailResult, directStockDetailResult, rangeLabels: RANGE_LABELS })};
 const iframe = document.getElementById("app");
 const statusEl = document.getElementById("status");
 const logEl = document.getElementById("log");
 const log = [];
 const calls = [];
 let failNvidiaOnce = true;
+let failSol3mOnce = true;
+let failBitcoin1yOnce = true;
 let initialized = false;
 
 function setStatus(text) { statusEl.textContent = text; }
@@ -276,72 +289,88 @@ window.addEventListener("message", (event) => {
         },
       };
     } else if (name === "asset_detail") {
-      if (args.market === "stocks" && args.id === "nvidia" && failNvidiaOnce) {
+      const market = args.market;
+      const stock = market === "stocks";
+      const requestedRange = stock ? "7d" : (args.range ?? "7d");
+      const asset = FIXTURES.catalogs[market]?.assets.find((item) => item.id === args.id);
+      let failure = null;
+      if (market === "stocks" && args.id === "nvidia" && failNvidiaOnce) {
         failNvidiaOnce = false;
-        result = { isError: true, content: [{ type: "text", text: "Network unavailable. Try again." }] };
-      } else {
-        const asset = FIXTURES.catalogs[args.market]?.assets.find((item) => item.id === args.id);
-        if (!asset) {
-          result = { isError: true, content: [{ type: "text", text: "Asset not found." }] };
-        } else {
-          const stock = args.market === "stocks";
-          const nvidia = stock && asset.id === "nvidia";
-          const chartAvailable = args.market === "crypto" || !nvidia;
-          const detail = {
-            market: args.market,
-            asOf: ${JSON.stringify(now)},
-            id: asset.id,
-            symbol: asset.symbol,
-            name: asset.name,
-            issuer: asset.issuer ?? null,
-            imageUrl: null,
-            priceUsd: asset.priceUsd,
-            change1hPct: 0.4,
-            change24hPct: asset.change24hPct,
-            change7dPct: 3.5,
-            volume24hUsd: asset.volume24hUsd,
-            marketCapUsd: 400000000,
-            high24hUsd: asset.priceUsd * 1.04,
-            low24hUsd: asset.priceUsd * 0.96,
-            rank: stock ? null : 1,
-            priceKind: stock ? "token" : "market",
-            range: stock ? "7d" : (args.range ?? "7d"),
-            rangeLabel: stock ? "7D" : String(args.range ?? "7d").toUpperCase(),
-            points: chartAvailable ? ${JSON.stringify(zeroToTen)}.map(({ t, p }) => ({ t, p })) : [],
-            chartAvailable,
-            historyNote: chartAvailable ? null : "7-day token price history is unavailable.",
-            chartStale: false,
-            chartSource: stock ? "CoinGecko /rwas/{id}/market_chart" : "CoinGecko /coins/{id}/market_chart",
-            chartFetchedAt: chartAvailable ? ${JSON.stringify(now)} : null,
-            chartAgeSeconds: chartAvailable ? 15 : null,
-            source: stock ? "CoinGecko /rwas/markets" : "CoinGecko /coins/markets",
-            sourceLabel: stock ? "CoinGecko RWA stock tokens" : "CoinGecko crypto markets",
-            attribution: "Data by CoinGecko API",
-            attributionUrl: "https://www.coingecko.com/en/api",
-            endpoint: stock ? "/rwas/markets?asset_type=stock" : "/coins/markets?vs_currency=usd",
-            tokenPriceNote: stock ? "Stock prices are tokenized stock token prices, not underlying share prices." : null,
-            fetchedAt: ${JSON.stringify(now)},
-            ageSeconds: 25,
-            stale: false,
-            warning: null,
-            lastUpdated: ${JSON.stringify(now)},
-            products: stock && nvidia ? [{
-              id: "nvidia-xstock", name: "NVIDIA xStock", symbol: "NVDAX",
-              mint: ${JSON.stringify(mint)}, network: "Solana", issuer: "xStocks",
-            }] : [],
-            metadataUnavailable: false,
-          };
-          result = {
-            content: [{ type: "text", text: asset.name + " detail fixture" }],
-            structuredContent: {
-              market: args.market,
-              id: asset.id,
-              detail,
-              openUi: { kind: "detail", program: 'root = MarketExplorer(' + JSON.stringify(args.market) + ', ' + JSON.stringify(asset.id) + ')' },
-            },
-          };
-        }
+        failure = "Network unavailable. Try again.";
+      } else if (market === "crypto" && args.id === "solana" && args.range === "90d" && failSol3mOnce) {
+        failSol3mOnce = false;
+        failure = "Chart service unavailable. Try again.";
+      } else if (market === "crypto" && args.id === "bitcoin" && args.range === "1y" && failBitcoin1yOnce) {
+        failBitcoin1yOnce = false;
+        failure = "Standalone chart unavailable. Try again.";
       }
+      if (failure) {
+        result = { isError: true, content: [{ type: "text", text: failure }] };
+      } else if (!asset) {
+        result = { isError: true, content: [{ type: "text", text: "Asset not found." }] };
+      } else {
+        const nvidia = stock && asset.id === "nvidia";
+        const chartAvailable = market === "crypto" || !nvidia;
+        const detail = {
+          market,
+          asOf: ${JSON.stringify(now)},
+          id: asset.id,
+          symbol: asset.symbol,
+          name: asset.name,
+          issuer: asset.issuer ?? null,
+          imageUrl: null,
+          priceUsd: asset.priceUsd,
+          change1hPct: 0.4,
+          change24hPct: asset.change24hPct,
+          change7dPct: 3.5,
+          volume24hUsd: asset.volume24hUsd,
+          marketCapUsd: 400000000,
+          high24hUsd: asset.priceUsd * 1.04,
+          low24hUsd: asset.priceUsd * 0.96,
+          rank: stock ? null : 1,
+          priceKind: stock ? "token" : "market",
+          range: requestedRange,
+          rangeLabel: stock ? "7D" : (FIXTURES.rangeLabels[requestedRange] ?? requestedRange.toUpperCase()),
+          points: chartAvailable ? ${JSON.stringify(zeroToTen)}.map(({ t, p }) => ({ t, p })) : [],
+          chartAvailable,
+          historyNote: chartAvailable ? null : "7-day token price history is unavailable.",
+          chartStale: false,
+          chartSource: stock ? "CoinGecko /rwas/{id}/market_chart" : "CoinGecko /coins/{id}/market_chart",
+          chartFetchedAt: chartAvailable ? ${JSON.stringify(now)} : null,
+          chartAgeSeconds: chartAvailable ? 15 : null,
+          source: stock ? "CoinGecko /rwas/markets" : "CoinGecko /coins/markets",
+          sourceLabel: stock ? "CoinGecko RWA stock tokens" : "CoinGecko crypto markets",
+          attribution: "Data by CoinGecko API",
+          attributionUrl: "https://www.coingecko.com/en/api",
+          endpoint: stock ? "/rwas/markets?asset_type=stock" : "/coins/markets?vs_currency=usd",
+          tokenPriceNote: stock ? "Stock prices are tokenized stock token prices, not underlying share prices." : null,
+          fetchedAt: ${JSON.stringify(now)},
+          ageSeconds: 25,
+          stale: false,
+          warning: null,
+          lastUpdated: ${JSON.stringify(now)},
+          products: stock && nvidia ? [{
+            id: "nvidia-xstock", name: "NVIDIA xStock", symbol: "NVDAX",
+            mint: ${JSON.stringify(mint)}, network: "Solana", issuer: "xStocks",
+          }] : [],
+          metadataUnavailable: false,
+        };
+        result = {
+          content: [{ type: "text", text: asset.name + " detail fixture" }],
+          structuredContent: {
+            market,
+            id: asset.id,
+            detail,
+            openUi: { kind: "detail", program: 'root = MarketExplorer(' + JSON.stringify(market) + ', ' + JSON.stringify(asset.id) + ')' },
+          },
+        };
+      }
+      if (market === "crypto" && args.id === "solana" && args.range === "30d") {
+        setTimeout(() => respond(message.id, result), 250);
+      } else {
+        respond(message.id, result);
+      }
+      return;
     } else if (name === "patok_home") {
       result = FIXTURES.homeResult;
     } else {
@@ -417,8 +446,43 @@ async function run() {
   const chartSvg = doc.querySelector("svg.market-svg");
   assert((chartSvg.getAttribute("aria-label") ?? "").includes("SOL price history in USD"), "chart aria label");
   assert(doc.querySelector(".explorer-provenance")?.textContent.includes("CoinGecko /coins/{id}/market_chart"), "chart source visible");
-  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana"), "asset_detail called for Solana");
-  addLog("4. Selecting Solana opened its chart, details and source/time metadata.");
+  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "7d"), "asset_detail called for Solana 7d");
+  const rangeButton = (label) => Array.from(doc.querySelectorAll(".explorer-ranges button")).find((button) => button.textContent.trim() === label);
+  const rangeLabels = Array.from(doc.querySelectorAll(".explorer-ranges button")).map((button) => button.textContent.trim());
+  assert(JSON.stringify(rangeLabels) === JSON.stringify(["24H", "7D", "1M", "3M", "1Y"]), "crypto range labels");
+  assert(rangeButton("7D").getAttribute("aria-pressed") === "true", "7D selected initially");
+  assert(doc.querySelector(".explorer-chart h3")?.textContent.includes("7D price history"), "7D heading initially");
+  addLog("4. Selecting Solana opened its chart, details, source/time metadata and range picker.");
+
+  rangeButton("1M").click();
+  await waitFor(() => doc.querySelector(".explorer-range-status")?.textContent.includes("Updating to 1M chart"), "1M loading status");
+  assert(doc.querySelector(".explorer-chart h3")?.textContent.includes("7D price history"), "old 7D heading stays while loading 1M");
+  assert(doc.querySelector("svg.market-svg"), "old chart stays while loading 1M");
+  assert(Array.from(doc.querySelectorAll(".explorer-ranges button")).every((button) => button.disabled), "range buttons disabled while loading");
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("1M price history") && !doc.querySelector(".explorer-range-status"), "1M chart loaded");
+  assert(rangeButton("1M").getAttribute("aria-pressed") === "true", "1M selected after load");
+  assert(rangeButton("7D").getAttribute("aria-pressed") === "false", "7D deselected after load");
+  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "30d"), "1M requested through asset_detail as 30d");
+
+  rangeButton("3M").click();
+  await waitFor(() => doc.querySelector(".explorer-range-error [role=alert]")?.textContent.includes("Chart service unavailable"), "3M failure alert");
+  assert(doc.querySelector(".explorer-range-error [role=alert]")?.textContent.includes("Showing 1M data."), "failure message names preserved range");
+  assert(doc.querySelector(".explorer-chart h3")?.textContent.includes("1M price history"), "old 1M heading stays after range failure");
+  assert(doc.querySelector("svg.market-svg"), "old chart stays after range failure");
+  assert(rangeButton("1M").getAttribute("aria-pressed") === "true", "old range remains selected after failure");
+  assert(calls.filter((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "90d").length === 1, "3M requested once before failure");
+  buttonByText(doc.querySelector(".explorer-range-error"), "Try again").click();
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("3M price history") && !doc.querySelector(".explorer-range-error"), "3M chart after retry");
+  assert(rangeButton("3M").getAttribute("aria-pressed") === "true", "3M selected after retry");
+  assert(calls.filter((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "90d").length === 2, "3M retried once");
+
+  rangeButton("24H").click();
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("24H price history"), "24H chart loaded");
+  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "24h"), "24H requested through asset_detail");
+  rangeButton("1Y").click();
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("1Y price history"), "1Y chart loaded");
+  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "solana" && call.args.range === "1y"), "1Y requested through asset_detail");
+  addLog("5. Crypto range picker worked across 24H/7D/1M/3M/1Y; loading and failed range kept old chart and retry succeeded.");
 
   doc.querySelector(".explorer-back").click();
   await waitFor(() => doc.querySelector(".explorer-search input"), "back to crypto catalog");
@@ -427,19 +491,19 @@ async function run() {
   assert(doc.querySelector(".explorer-direction").textContent.includes("Low to high"), "sort direction restored after Back");
   rows = Array.from(doc.querySelectorAll(".explorer-table tbody tr"));
   assert(JSON.stringify(rows.map((row) => row.querySelector("td .explorer-ticker")?.textContent)) === JSON.stringify(["JUP", "SOL", "USDC", "BTC"]), "filtered/sorted rows restored after Back");
-  addLog("5. Back restored the search, sort key, direction and rows.");
+  addLog("6. Back restored the search, sort key, direction and rows after range changes.");
 
   setNativeValue(doc.querySelector(".explorer-search input"), "zzzz", win.HTMLInputElement.prototype);
   await waitFor(() => doc.querySelector(".explorer-empty")?.textContent.includes("No assets match"), "empty search state");
   buttonByText(doc.querySelector(".explorer-empty"), "Clear search").click();
   await waitFor(() => doc.querySelectorAll(".explorer-table tbody tr").length === 5, "cleared empty search");
   assert(doc.querySelector(".explorer-search input").value === "", "search cleared");
-  addLog("6. Empty search state and Clear search handled.");
+  addLog("7. Empty search state and Clear search handled.");
 
   sendToolResult(FIXTURES.legacyResult);
   await waitFor(() => doc.querySelector(".data-panel-header h2")?.textContent === "Legacy crypto", "legacy DataPanel rendering");
   assert(doc.querySelector(".data-panel-table")?.textContent.includes("Bitcoin"), "legacy DataPanel row rendered");
-  addLog("7. Prior cached DataPanel OpenUI program still renders.");
+  addLog("8. Prior cached DataPanel OpenUI program still renders.");
 
   buttonByText(doc, "Stocks", ".patok-dashboard nav button").click();
   await waitFor(() => doc.querySelectorAll(".explorer-table tbody tr").length === 2, "stocks catalog rows");
@@ -456,17 +520,48 @@ async function run() {
   assert(doc.querySelector(".explorer-detail-price")?.textContent.includes("Token price (USD)"), "token price label in detail");
   assert(doc.querySelector(".explorer-products")?.textContent.includes("NVDAX"), "Solana product contract visible");
   assert(doc.querySelector(".explorer-provenance")?.textContent.includes("CoinGecko /rwas/markets"), "stock source visible");
+  assert(doc.querySelectorAll(".explorer-ranges button").length === 0, "stocks detail has no crypto range buttons");
+  const stockRangeText = doc.querySelector(".explorer-range-fixed")?.textContent ?? "";
+  assert(stockRangeText.includes("7D only"), "stocks fixed 7D badge visible");
+  assert(stockRangeText.includes("Stock token history is available for 7 days."), "stocks backend 7-day label visible");
+  assert(doc.querySelector(".explorer-chart h3")?.textContent.includes("7D token price history"), "stocks 7D heading");
+  assert(calls.filter((call) => call.name === "asset_detail" && call.args.market === "stocks").every((call) => call.args.range === "7d"), "stocks details always requested with 7d");
   assert(calls.filter((call) => call.name === "asset_detail" && call.args.market === "stocks" && call.args.id === "nvidia").length === 2, "retry called asset_detail twice");
-  addLog("8. Stock detail error, retry, unavailable history state, token price and contract rendered.");
+  addLog("9. Stock detail error, retry, unavailable history state, token price, contract and fixed 7D label rendered.");
   doc.querySelector(".explorer-back").click();
   await waitFor(() => doc.querySelector(".explorer-search input")?.value === "nv", "back to filtered stocks");
-  addLog("9. Back restored the stocks search filter.");
+  addLog("10. Back restored the stocks search filter.");
 
   sendToolResult(FIXTURES.directDetailResult);
   await waitFor(() => doc.querySelector(".explorer-detail-title h2")?.textContent === "Bitcoin", "standalone detail result");
   assert(!doc.querySelector(".explorer-back"), "standalone detail has no Back button");
   assert(doc.querySelector("svg.market-svg"), "standalone detail renders chart");
-  addLog("10. Standalone asset_detail tool result renders outside the catalog.");
+  const standaloneLabels = Array.from(doc.querySelectorAll(".explorer-ranges button")).map((button) => button.textContent.trim());
+  assert(JSON.stringify(standaloneLabels) === JSON.stringify(["24H", "7D", "1M", "3M", "1Y"]), "standalone crypto range picker labels");
+  const standaloneButton = (label) => Array.from(doc.querySelectorAll(".explorer-ranges button")).find((button) => button.textContent.trim() === label);
+  assert(standaloneButton("7D").getAttribute("aria-pressed") === "true", "standalone 7D selected initially");
+  standaloneButton("1M").click();
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("1M price history"), "standalone 1M chart loaded");
+  assert(calls.some((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "bitcoin" && call.args.range === "30d"), "standalone range change calls asset_detail");
+  standaloneButton("1Y").click();
+  await waitFor(() => doc.querySelector(".explorer-range-error [role=alert]")?.textContent.includes("Standalone chart unavailable"), "standalone range failure alert");
+  assert(doc.querySelector(".explorer-chart h3")?.textContent.includes("1M price history"), "standalone old 1M heading stays after failure");
+  assert(doc.querySelector("svg.market-svg"), "standalone old chart stays after failure");
+  assert(doc.querySelector(".explorer-range-error [role=alert]")?.textContent.includes("Showing 1M data."), "standalone failure names preserved range");
+  buttonByText(doc.querySelector(".explorer-range-error"), "Try again").click();
+  await waitFor(() => doc.querySelector(".explorer-chart h3")?.textContent.includes("1Y price history") && !doc.querySelector(".explorer-range-error"), "standalone 1Y chart after retry");
+  assert(standaloneButton("1Y").getAttribute("aria-pressed") === "true", "standalone 1Y selected after retry");
+  assert(calls.filter((call) => call.name === "asset_detail" && call.args.market === "crypto" && call.args.id === "bitcoin" && call.args.range === "1y").length === 2, "standalone 1Y retried once");
+  addLog("11. Standalone crypto detail supports range switching, preserves old data on failure and retries.");
+
+  sendToolResult(FIXTURES.directStockDetailResult);
+  await waitFor(() => doc.querySelector(".explorer-detail-title h2")?.textContent === "Nvidia", "standalone stock detail result");
+  assert(!doc.querySelector(".explorer-back"), "standalone stock detail has no Back button");
+  assert(doc.querySelectorAll(".explorer-ranges button").length === 0, "standalone stock detail has no range buttons");
+  const standaloneStockRange = doc.querySelector(".explorer-range-fixed")?.textContent ?? "";
+  assert(standaloneStockRange.includes("7D only"), "standalone stock fixed 7D badge visible");
+  assert(standaloneStockRange.includes("Stock token history is available for 7 days."), "standalone stock 7-day note visible");
+  addLog("12. Standalone stock detail stays on 7D with clear backend label.");
   addLog("HARNESS_PASS");
   setStatus("HARNESS_PASS");
   document.title = "HARNESS_PASS";

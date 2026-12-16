@@ -50,7 +50,7 @@ export function buildPatokMcpServer(baseUrl: string): McpServer {
     { name: "patok", version: "0.1.0" },
     {
       instructions:
-        "Patok provides read-only Solana market data and indicative SOL to USDC quotes. Use market_view for prices and charts, asset_catalog to show crypto or tokenized stock-token markets with search, sorting and charts, asset_detail to open one catalog asset's chart and details, prepare_swap to check the user's minimum, and refresh_swap_quote to compare revisions. Stock prices are token prices, not underlying share prices. Quotes include atomic amounts, timestamps, and sources. Use wallet_view for public SOL balances only when the user supplies the address. No signing or transaction execution.",
+        "Patok provides read-only Solana market data and indicative SOL to USDC quotes. Use market_view for prices and charts, asset_catalog to show crypto or tokenized stock-token markets with search, sorting and charts, asset_detail to open one catalog asset's chart and details (crypto ranges 24h, 7d, 30d, 90d, 1y; stock token history is 7d only), prepare_swap to check the user's minimum, and refresh_swap_quote to compare revisions. Stock prices are token prices, not underlying share prices. Quotes include atomic amounts, timestamps, and sources. Use wallet_view for public SOL balances only when the user supplies the address. No signing or transaction execution.",
     },
   );
 

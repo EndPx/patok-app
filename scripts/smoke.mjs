@@ -81,6 +81,23 @@ try {
       assert.match(detail.content[0].text, /Source:/);
       console.log("Catalog", { market, count: explorer.count, source: explorer.source, stale: explorer.stale, first: first.id });
       console.log("Detail", { market, id: first.id, chartAvailable: detail.structuredContent.detail.chartAvailable, points: detail.structuredContent.detail.points.length });
+      if (market === "crypto") {
+        const month = await client.callTool({ name: "asset_detail", arguments: { market, id: first.id, range: "30d" } });
+        assert.ok(!month.isError, JSON.stringify(month.content));
+        assert.equal(month.structuredContent.detail.range, "30d");
+        assert.equal(month.structuredContent.detail.rangeLabel, "1M");
+        assert.match(month.content[0].text, /1M history|History unavailable/);
+        console.log("Detail range", {
+          market, id: first.id, range: month.structuredContent.detail.range,
+          label: month.structuredContent.detail.rangeLabel,
+          chartAvailable: month.structuredContent.detail.chartAvailable,
+          points: month.structuredContent.detail.points.length,
+        });
+      } else {
+        const unsupported = await client.callTool({ name: "asset_detail", arguments: { market, id: first.id, range: "30d" } });
+        assert.equal(unsupported.isError, true);
+        assert.match(unsupported.content[0].text, /7 days/);
+      }
     }
     const missingDetail = await client.callTool({ name: "asset_detail", arguments: { market: "crypto", id: "not-a-real-patook-asset" } });
     assert.equal(missingDetail.isError, true);

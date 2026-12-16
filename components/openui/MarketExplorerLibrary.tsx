@@ -6,11 +6,15 @@ import { defineComponent, useTriggerAction } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { MarketPoints, PriceChart } from "./MarketLibrary";
 import {
+  DETAIL_RANGES,
+  DETAIL_RANGE_LABELS,
+  detailRangeLabel,
   filterAndSortCatalogAssets,
   type AssetDetail,
   type CatalogAsset,
   type CatalogSortDirection,
   type CatalogSortKey,
+  type DetailRange,
   type MarketCatalog,
 } from "@/lib/domain/market-explorer";
 
@@ -21,6 +25,7 @@ export type MarketExplorerContextValue = {
   detail: AssetDetail | null;
   detailStatus: MarketExplorerDetailStatus;
   detailError: string | null;
+  requestedRange: DetailRange | null;
 };
 
 export const MarketExplorerContext = createContext<MarketExplorerContextValue>({
@@ -28,6 +33,7 @@ export const MarketExplorerContext = createContext<MarketExplorerContextValue>({
   detail: null,
   detailStatus: "idle",
   detailError: null,
+  requestedRange: null,
 });
 
 const usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -120,9 +126,27 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function AssetDetailBody({ detail }: { detail: AssetDetail }) {
+type AssetDetailBodyProps = {
+  detail: AssetDetail;
+  detailStatus: MarketExplorerDetailStatus;
+  detailError: string | null;
+  requestedRange: DetailRange | null;
+  onRangeChange: (range: DetailRange) => void;
+  onRetry: () => void;
+};
+
+function AssetDetailBody({
+  detail,
+  detailStatus,
+  detailError,
+  requestedRange,
+  onRangeChange,
+  onRetry,
+}: AssetDetailBodyProps) {
   const lastUpdated = formatUtcDateTime(detail.lastUpdated);
   const chartTime = formatUtcTime(detail.chartFetchedAt);
+  const loading = detailStatus === "loading";
+  const updatingLabel = requestedRange ? detailRangeLabel(requestedRange) : detail.rangeLabel;
   return (
     <>
       <header className="explorer-detail-head">
@@ -143,14 +167,56 @@ function AssetDetailBody({ detail }: { detail: AssetDetail }) {
 
       {detail.warning && <p className="explorer-warning" role="status">{detail.warning}</p>}
 
-      <section className="explorer-chart" aria-label={detail.name + " " + detail.rangeLabel + " price chart"}>
+      <section
+        className="explorer-chart"
+        aria-label={detail.name + " " + detail.rangeLabel + " price chart"}
+        aria-busy={loading || undefined}
+      >
         <div className="explorer-section-head">
           <h3>{detail.rangeLabel} {detail.priceKind === "token" ? "token price history" : "price history"}</h3>
-          {detail.chartStale && detail.chartAvailable && <span className="explorer-badge">Cached chart</span>}
+          <div className="explorer-chart-controls">
+            {detail.market === "crypto" ? (
+              <div className="explorer-ranges" role="group" aria-label="Chart range">
+                {DETAIL_RANGES.map((range) => (
+                  <button
+                    key={range}
+                    type="button"
+                    aria-pressed={detail.range === range}
+                    disabled={loading}
+                    onClick={() => onRangeChange(range)}
+                  >
+                    {DETAIL_RANGE_LABELS[range]}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="explorer-range-fixed" role="group" aria-label="Chart range">
+                <span className="explorer-badge">7D only</span>
+                <span className="explorer-range-note">Stock token history is available for 7 days.</span>
+              </div>
+            )}
+            {detail.chartStale && detail.chartAvailable && <span className="explorer-badge">Cached chart</span>}
+          </div>
         </div>
+        {loading && (
+          <p className="status explorer-range-status" role="status">
+            Updating to {updatingLabel} chart…
+          </p>
+        )}
+        {detailStatus === "error" && detailError && (
+          <div className="explorer-range-error">
+            <p role="alert" className="status app-error">
+              {detailError} Showing {detail.rangeLabel} data.
+            </p>
+            <button type="button" className="mcp-button explorer-retry" onClick={onRetry}>
+              <RefreshCw size={14} aria-hidden="true" /> Try again
+            </button>
+          </div>
+        )}
         {detail.chartAvailable ? (
           <MarketPoints.Provider value={detail.points}>
-            <PriceChart symbol={detail.symbol + (detail.priceKind === "token" ? " token" : "")} />
+            <PriceChart key={detail.id + detail.range + (detail.chartFetchedAt ?? "")}
+              symbol={detail.symbol + (detail.priceKind === "token" ? " token" : "")} />
           </MarketPoints.Provider>
         ) : (
           <p className="chart-empty" role="status">{detail.historyNote ?? "Price history is unavailable."}</p>
@@ -252,11 +318,32 @@ export const MarketExplorer = defineComponent({
       }
     }, [selectedId, catalog]);
 
+    function requestDetail(market: "crypto" | "stocks", id: string, range: DetailRange, label: string) {
+      const requested = market === "stocks" ? "7d" : range;
+      void trigger(label, undefined, {
+        type: "AssetDetail",
+        params: { market, id, range: requested },
+      });
+    }
+
     if (!catalog) {
       if (detail) {
         return (
           <section className="market-card market-explorer" aria-label={"Asset details for " + detail.name} data-openui-component="MarketExplorer">
-            <AssetDetailBody detail={detail} />
+            <AssetDetailBody
+              detail={detail}
+              detailStatus={context.detailStatus}
+              detailError={context.detailError}
+              requestedRange={context.requestedRange}
+              onRangeChange={(range) => requestDetail(
+                detail.market, detail.id, range,
+                "View " + detail.name + " " + detailRangeLabel(range) + " chart",
+              )}
+              onRetry={() => requestDetail(
+                detail.market, detail.id, context.requestedRange ?? detail.range,
+                "Retry " + detail.name + " details",
+              )}
+            />
           </section>
         );
       }
@@ -275,10 +362,7 @@ export const MarketExplorer = defineComponent({
 
     function openAsset(asset: CatalogAsset) {
       setSelectedId(asset.id);
-      void trigger("View " + asset.name + " details", undefined, {
-        type: "AssetDetail",
-        params: { market: catalog!.market, id: asset.id, range: "7d" },
-      });
+      requestDetail(catalog!.market, asset.id, "7d", "View " + asset.name + " details");
     }
 
     function backToList() {
@@ -288,11 +372,8 @@ export const MarketExplorer = defineComponent({
 
     function retry() {
       if (!selectedId) return;
-      backRef.current?.focus();
-      void trigger("Retry " + selectedId + " details", undefined, {
-        type: "AssetDetail",
-        params: { market: catalog!.market, id: selectedId, range: "7d" },
-      });
+      if (!activeDetail) backRef.current?.focus();
+      requestDetail(catalog!.market, selectedId, context.requestedRange ?? "7d", "Retry " + selectedId + " details");
     }
 
     if (selectedId !== null) {
@@ -302,7 +383,17 @@ export const MarketExplorer = defineComponent({
             <ArrowLeft size={15} aria-hidden="true" /> Back to {catalog.market === "stocks" ? "stocks" : "crypto"} list
           </button>
           {activeDetail ? (
-            <AssetDetailBody detail={activeDetail} />
+            <AssetDetailBody
+              detail={activeDetail}
+              detailStatus={context.detailStatus}
+              detailError={detailError}
+              requestedRange={context.requestedRange}
+              onRangeChange={(range) => requestDetail(
+                catalog.market, activeDetail.id, range,
+                "View " + activeDetail.name + " " + detailRangeLabel(range) + " chart",
+              )}
+              onRetry={retry}
+            />
           ) : detailError ? (
             <div className="explorer-detail-state">
               <h2>{selected?.name ?? "Asset details"}</h2>

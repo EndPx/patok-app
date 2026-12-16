@@ -102,11 +102,11 @@ export function registerDashboardTools(server: McpServer) {
 
   registerAppTool(server, "asset_detail", {
     title: "Patok asset detail and chart",
-    description: "Show one crypto asset or tokenized stock token from the current CoinGecko catalog: token/market price, 24-hour change, volume, market details, 7-day chart and source/time/cache metadata. Stock prices refer to listed tokens, not underlying share prices.",
+    description: "Show one crypto asset or tokenized stock token from the current CoinGecko catalog: token/market price, 24-hour change, volume, market details, chart and source/time/cache metadata. Crypto charts support 24h, 7d, 30d (1M), 90d (3M) and 1y ranges; stock token history is 7d only. Stock prices refer to listed tokens, not underlying share prices.",
     inputSchema: z.object({
       market: marketKindSchema,
       id: z.string().min(1).max(100).describe("CoinGecko asset id from asset_catalog, for example bitcoin or nvidia."),
-      range: detailRangeSchema.optional().describe("Chart range for crypto assets. Defaults to 7d; stock token history is 7d only."),
+      range: detailRangeSchema.optional().describe("Chart range for crypto assets: 24h, 7d, 30d (1M), 90d (3M) or 1y. Defaults to 7d; stock token history is 7d only."),
     }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     _meta: patokAppMeta,

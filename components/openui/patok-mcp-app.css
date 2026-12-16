@@ -265,8 +265,25 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .explorer-detail-price span:first-child { color: var(--subtle); font-size: 11px; }
 .explorer-detail-price strong { font-size: clamp(23px, 4.8vw, 32px); font-variant-numeric: tabular-nums; }
 .explorer-chart { margin: 10px 0 12px; }
-.explorer-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.explorer-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .explorer-section-head h3, .explorer-products h3 { margin: 0 0 4px; font-size: 13px; }
+.explorer-chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; }
+.explorer-ranges { display: flex; flex-wrap: wrap; gap: 3px; }
+.explorer-ranges button {
+  border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+  padding: 5px 8px; background: transparent; font-size: 12px; font-weight: 650;
+}
+.explorer-ranges button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+.explorer-range-fixed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; }
+.explorer-range-note { color: var(--subtle); font-size: 11px; }
+.explorer-range-status { margin: 6px 0 0; }
+.explorer-range-error {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 8px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--negative) 45%, var(--border));
+  border-radius: 8px; background: color-mix(in srgb, var(--negative) 8%, transparent);
+}
+.explorer-range-error p { margin: 0; }
+.explorer-range-error .mcp-button { margin: 0; display: inline-flex; align-items: center; gap: 5px; }
 .explorer-badge {
   border: 1px solid var(--border); border-radius: 20px; padding: 2px 7px; font-size: 11px; color: var(--subtle);
 }
@@ -294,5 +311,6 @@ button:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outl
 .explorer-retry { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 520px) {
   .explorer-detail-price { justify-items: start; text-align: start; }
+  .explorer-chart-controls, .explorer-range-fixed { justify-content: flex-start; }
   .explorer-table { max-height: 360px; }
 }

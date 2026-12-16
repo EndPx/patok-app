@@ -8,6 +8,18 @@ export const DETAIL_RANGES = ["24h", "7d", "30d", "90d", "1y"] as const;
 export const detailRangeSchema = z.enum(DETAIL_RANGES);
 export type DetailRange = z.infer<typeof detailRangeSchema>;
 
+export const DETAIL_RANGE_LABELS: Record<DetailRange, string> = {
+  "24h": "24H",
+  "7d": "7D",
+  "30d": "1M",
+  "90d": "3M",
+  "1y": "1Y",
+};
+
+export function detailRangeLabel(range: DetailRange): string {
+  return DETAIL_RANGE_LABELS[range];
+}
+
 /** Upper bounds for the bounded catalog and detail payloads sent to MCP hosts. */
 export const MAX_CATALOG_ASSETS = 100;
 export const MAX_DETAIL_POINTS = 240;

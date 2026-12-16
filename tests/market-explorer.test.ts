@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   catalogExplorerSchema,
+  DETAIL_RANGES,
+  detailRangeLabel,
   detailRangeSchema,
   MAX_CATALOG_ASSETS,
   MAX_DETAIL_POINTS,
@@ -94,6 +96,7 @@ describe("market explorer catalog helpers", () => {
       assets: Array.from({ length: MAX_CATALOG_ASSETS + 1 }, () => catalog.assets[0]),
     }).success).toBe(false);
     expect(detailRangeSchema.safeParse("max").success).toBe(false);
+    expect(DETAIL_RANGES.map(detailRangeLabel)).toEqual(["24H", "7D", "1M", "3M", "1Y"]);
   });
 });
 
@@ -217,6 +220,41 @@ describe("market explorer asset detail", () => {
     expect(detail.points[0].t).toBeLessThan(detail.points.at(-1)!.t);
     expect(assetDetailText(detail)).toContain("Source: CoinGecko crypto markets");
     expect(assetDetailText(detail)).toContain("7D history");
+  });
+
+  it("loads every supported crypto chart range with matching day windows and labels", async () => {
+    const marketRows = [{
+      id: "bitcoin", symbol: "btc", name: "Bitcoin", image, market_cap_rank: 1,
+      current_price: 101.25, market_cap: 10_000_000, total_volume: 1_000_000,
+      high_24h: 110, low_24h: 90, price_change_percentage_24h: -1.25,
+      last_updated: "2026-12-16T00:00:00.000Z",
+    }];
+    const requestedDays: string[] = [];
+    vi.stubEnv("COINGECKO_API_PLAN", "demo");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/coins/markets")) return jsonResponse(marketRows);
+      if (url.pathname.endsWith("/coins/bitcoin/market_chart")) {
+        requestedDays.push(url.searchParams.get("days") ?? "");
+        const t = 1_780_000_000_000;
+        return jsonResponse({ prices: [[t, 100], [t + 3_600_000, 101]], total_volumes: [[t, 10], [t + 3_600_000, 10]] });
+      }
+      return jsonResponse({}, 404);
+    }));
+
+    const expected = [
+      ["24h", "1", "24H"],
+      ["7d", "7", "7D"],
+      ["30d", "30", "1M"],
+      ["90d", "90", "3M"],
+      ["1y", "365", "1Y"],
+    ] as const;
+    for (const [range, , label] of expected) {
+      const detail = await getMarketAssetDetail("crypto", "bitcoin", range);
+      expect(detail).toMatchObject({ range, rangeLabel: label, chartAvailable: true });
+      expect(assetDetailText(detail)).toContain(`${label} history`);
+    }
+    expect(requestedDays).toEqual(expected.map(([, days]) => days));
   });
 
   it("returns honest detail with unavailable history when the chart request fails", async () => {

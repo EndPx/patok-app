@@ -8,7 +8,7 @@ import { dataOpenUiLibrary } from "./DataLibrary";
 import { patokOpenUiLibrary } from "./PatokLibrary";
 import { PortfolioData, formatPortfolioUsd, portfolioOpenUiLibrary, portfolioSchema, type PortfolioSnapshot } from "./PortfolioLibrary";
 import { MarketExplorerContext, type MarketExplorerContextValue, type MarketExplorerDetailStatus } from "./MarketExplorerLibrary";
-import { assetDetailSchema, catalogExplorerSchema, type AssetDetail, type MarketCatalog } from "@/lib/domain/market-explorer";
+import { assetDetailSchema, catalogExplorerSchema, detailRangeSchema, type AssetDetail, type DetailRange, type MarketCatalog } from "@/lib/domain/market-explorer";
 
 type MarketPoint = { t: number; p: number };
 type WatchAsset = { symbol: "SOL" | "JUP" | "USDC"; price: number | null; change: number | null; stale: boolean };
@@ -150,6 +150,7 @@ function PatokApp() {
   const [explorerDetail, setExplorerDetail] = useState<AssetDetail | null>(null);
   const [explorerDetailStatus, setExplorerDetailStatus] = useState<MarketExplorerDetailStatus>("idle");
   const [explorerDetailError, setExplorerDetailError] = useState<string | null>(null);
+  const [explorerDetailRequestedRange, setExplorerDetailRequestedRange] = useState<DetailRange | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +169,15 @@ function PatokApp() {
     setExplorerDetail(null);
     setExplorerDetailStatus("idle");
     setExplorerDetailError(null);
+    setExplorerDetailRequestedRange(null);
+  }
+
+  function prepareStandaloneDetail(detail: AssetDetail) {
+    detailRequestId.current += 1;
+    setExplorerDetail(null);
+    setExplorerDetailStatus("ready");
+    setExplorerDetailError(null);
+    setExplorerDetailRequestedRange(detail.range);
   }
 
   useEffect(() => {
@@ -196,8 +206,9 @@ function PatokApp() {
       }
       if (next?.kind === "market") setLastMarket(next);
       if (next?.kind === "review") setLastReview(next);
-      if (next?.kind === "crypto" || next?.kind === "stocks" || next?.kind === "detail") clearExplorerDetail();
+      if (next?.kind === "crypto" || next?.kind === "stocks") clearExplorerDetail();
       if (next?.kind === "detail" && next.detail) {
+        prepareStandaloneDetail(next.detail);
         setSection(next.detail.market === "stocks" ? "stocks" : "crypto");
       }
       if (next?.portfolio) {
@@ -252,6 +263,7 @@ function PatokApp() {
         if (next.kind === "activity") setActivity(next);
         if (next.kind === "crypto" || next.kind === "stocks") clearExplorerDetail();
         if (next.kind === "detail" && next.detail) {
+          prepareStandaloneDetail(next.detail);
           setSection(next.detail.market === "stocks" ? "stocks" : "crypto");
         }
       }
@@ -265,14 +277,14 @@ function PatokApp() {
     }
   }
 
-  async function loadExplorerDetail(market: "crypto" | "stocks", id: string, range = "7d") {
+  async function loadExplorerDetail(market: "crypto" | "stocks", id: string, range: DetailRange = "7d", standalone = false) {
     const app = connection.current;
     if (!app) return;
     const requestId = detailRequestId.current + 1;
     detailRequestId.current = requestId;
-    setExplorerDetail(null);
     setExplorerDetailStatus("loading");
     setExplorerDetailError(null);
+    setExplorerDetailRequestedRange(range);
     setError(null);
     try {
       const result = await app.callServerTool({ name: "asset_detail", arguments: { market, id, range } });
@@ -284,7 +296,14 @@ function PatokApp() {
       if (next.detail.market !== market || next.detail.id !== id) {
         throw new Error("Patok returned a different asset. Try again.");
       }
-      setExplorerDetail(next.detail);
+      if (next.detail.range !== range) {
+        throw new Error("Patok returned a different chart range. Try again.");
+      }
+      if (standalone) {
+        setView((current) => current?.kind === "detail" ? { ...current, detail: next.detail! } : current);
+      } else {
+        setExplorerDetail(next.detail);
+      }
       setExplorerDetailStatus("ready");
     } catch (err) {
       if (detailRequestId.current !== requestId) return;
@@ -321,10 +340,11 @@ function PatokApp() {
     ? {
         catalog: view.kind === "detail" ? null : view.catalog ?? null,
         detail: view.kind === "detail" ? view.detail ?? null : explorerDetail,
-        detailStatus: view.kind === "detail" ? "ready" : explorerDetailStatus,
-        detailError: view.kind === "detail" ? null : explorerDetailError,
+        detailStatus: explorerDetailStatus,
+        detailError: explorerDetailError,
+        requestedRange: explorerDetailRequestedRange,
       }
-    : { catalog: null, detail: null, detailStatus: "idle", detailError: null };
+    : { catalog: null, detail: null, detailStatus: "idle", detailError: null, requestedRange: null };
 
   const toolPanel = view && (
     <fieldset disabled={pending} className="app-tool-content">
@@ -375,8 +395,9 @@ function PatokApp() {
               const { market, id, range } = params;
               if ((market === "crypto" || market === "stocks") &&
                   typeof id === "string" && id.length > 0 && id.length <= 100) {
-                const allowed = typeof range === "string" && /^(24h|7d|30d|90d|1y)$/.test(range) ? range : "7d";
-                void loadExplorerDetail(market, id, allowed);
+                const parsedRange = typeof range === "string" ? detailRangeSchema.safeParse(range) : null;
+                const allowed: DetailRange = market === "crypto" && parsedRange?.success ? parsedRange.data : "7d";
+                void loadExplorerDetail(market, id, allowed, view.kind === "detail");
               }
             }} />
         </MarketExplorerContext.Provider>
@@ -487,7 +508,7 @@ function PatokApp() {
     {(error || renderError) && <p role="alert" className="status app-error">{error ?? "Patok could not render this card."}</p>}
   </>;
 
-  const detailBusy = view?.kind !== "detail" && explorerDetailStatus === "loading";
+  const detailBusy = explorerDetailStatus === "loading";
 
   return (
     <main aria-busy={pending || detailBusy}>
