@@ -7,6 +7,15 @@ import { getCryptoMarkets } from "./crypto-market";
 import { getStocksMarkets } from "./stocks-market";
 import { walletAddressSchema } from "@/lib/providers/solana-wallet";
 import { patokAppMeta } from "./mcp-app-resource";
+import {
+  assetDetailText,
+  buildCryptoCatalogExplorer,
+  buildStocksCatalogExplorer,
+  catalogText,
+  getMarketAssetDetail,
+  MarketDetailError,
+} from "./market-explorer";
+import { detailRangeSchema, marketKindSchema, type MarketKind } from "@/lib/domain/market-explorer";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 5 });
 const abbreviated = new Intl.NumberFormat("en-US", {
@@ -50,6 +59,10 @@ function portfolioProgram(address: string) {
     wallet + ', "activity"), @PortfolioChart("SOL"), @PortfolioChart("JUP"), @PortfolioChart("USDC"))';
 }
 
+function explorerProgram(market: MarketKind, focus: string | null) {
+  return "root = MarketExplorer(" + JSON.stringify(market) + ", " + JSON.stringify(focus ?? "") + ")";
+}
+
 function failed(message: string) {
   return { isError: true, content: [{ type: "text" as const, text: message }] };
 }
@@ -57,36 +70,65 @@ function failed(message: string) {
 export function registerDashboardTools(server: McpServer) {
   registerAppTool(server, "asset_catalog", {
     title: "Patok crypto and stock-token markets",
-    description: "Show live CoinGecko crypto or tokenized stock prices, 24-hour changes and volume. Stock prices refer to the listed tokens.",
-    inputSchema: z.object({ market: z.enum(["crypto", "stocks"]) }),
+    description: "Show live CoinGecko crypto or tokenized stock token prices, 24-hour changes and volume for interactive search, sorting and chart details. Stock prices refer to the listed tokens, not underlying share prices.",
+    inputSchema: z.object({ market: marketKindSchema }),
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     _meta: patokAppMeta,
   }, async ({ market }) => {
     try {
       const stocks = market === "stocks";
-      const data = stocks ? await getStocksMarkets() : await getCryptoMarkets();
-      const title = stocks ? "Tokenized stocks" : "Crypto markets";
-      const note = [
-        stocks ? "Token prices in USD" : "Prices in USD",
-        data.attribution,
-        ("fallback" in data && data.fallback) ? "xStocks catalog" : null,
-        data.stale ? "Cached data" : null,
-      ].filter(Boolean).join(" · ");
-      const rows = data.assets.slice(0, 16).map((asset) => ({
-        values: [
-          asset.name, asset.symbol.toUpperCase(), price(asset.priceUsd),
-          asset.change24hPct == null ? "—" : (asset.change24hPct > 0 ? "+" : "") + asset.change24hPct.toFixed(2) + "%",
-          asset.volume24hUsd == null ? "—" : abbreviated.format(asset.volume24hUsd),
-        ],
-        trend: asset.change24hPct,
-        series: asset.sparkline7d.filter(Number.isFinite).filter((_, index, points) => index % 6 === 0 || index === points.length - 1),
-      }));
-      return panelResult(market, {
-        title, note, headline: new Intl.NumberFormat("en-US").format(data.count) + " assets",
-        columns: ["Asset", "Ticker", "USD", "24h", "Volume", "7d"], rows,
-      }, { count: data.count, source: data.source, stale: data.stale });
+      const catalog = stocks
+        ? buildStocksCatalogExplorer(await getStocksMarkets())
+        : buildCryptoCatalogExplorer(await getCryptoMarkets());
+      return {
+        content: [{ type: "text" as const, text: catalogText(catalog) }],
+        structuredContent: {
+          market,
+          count: catalog.count,
+          source: catalog.source,
+          stale: catalog.stale,
+          catalog,
+          openUi: { kind: market, program: explorerProgram(market, null) },
+        },
+      };
     } catch {
-      return failed("CoinGecko market data is unavailable. Try again in a moment.");
+      return failed(
+        market === "stocks"
+          ? "CoinGecko stock token market data is unavailable. Try again in a moment."
+          : "CoinGecko market data is unavailable. Try again in a moment.",
+      );
+    }
+  });
+
+  registerAppTool(server, "asset_detail", {
+    title: "Patok asset detail and chart",
+    description: "Show one crypto asset or tokenized stock token from the current CoinGecko catalog: token/market price, 24-hour change, volume, market details, 7-day chart and source/time/cache metadata. Stock prices refer to listed tokens, not underlying share prices.",
+    inputSchema: z.object({
+      market: marketKindSchema,
+      id: z.string().min(1).max(100).describe("CoinGecko asset id from asset_catalog, for example bitcoin or nvidia."),
+      range: detailRangeSchema.optional().describe("Chart range for crypto assets. Defaults to 7d; stock token history is 7d only."),
+    }),
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    _meta: patokAppMeta,
+  }, async ({ market, id, range }) => {
+    try {
+      const detail = await getMarketAssetDetail(market, id, range ?? "7d");
+      return {
+        content: [{ type: "text" as const, text: assetDetailText(detail) }],
+        structuredContent: {
+          market: detail.market,
+          id: detail.id,
+          detail,
+          openUi: { kind: "detail", program: explorerProgram(detail.market, detail.id) },
+        },
+      };
+    } catch (err) {
+      if (err instanceof MarketDetailError) return failed(err.message);
+      return failed(
+        market === "stocks"
+          ? "CoinGecko stock token detail is unavailable. Try again in a moment."
+          : "CoinGecko asset detail is unavailable. Try again in a moment.",
+      );
     }
   });
 

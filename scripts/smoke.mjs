@@ -29,21 +29,23 @@ try {
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base)));
   const { tools } = await client.listTools();
   const names = tools.map(({ name }) => name);
-  for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review", "wallet_view"]) {
+  for (const name of ["patok_home", "market_view", "prepare_swap", "refresh_swap_quote", "get_swap_review", "wallet_view", "asset_catalog", "asset_detail", "account_snapshot"]) {
     assert.ok(names.includes(name), name);
   }
   const requireMcpApp = process.env.SMOKE_REQUIRE_MCP_APP === "1";
   if (requireMcpApp) {
     const uri = tools.find(({ name }) => name === "market_view")._meta?.ui?.resourceUri;
     assert.match(uri ?? "", /^ui:\/\/patok\//);
-    for (const name of ["patok_home", "prepare_swap", "refresh_swap_quote", "get_swap_review", "asset_catalog", "account_snapshot"]) {
+    for (const name of ["patok_home", "prepare_swap", "refresh_swap_quote", "get_swap_review", "asset_catalog", "asset_detail", "account_snapshot"]) {
       assert.equal(tools.find((tool) => tool.name === name)._meta?.ui?.resourceUri, uri);
     }
-    const resource = (await client.readResource({ uri })).contents[0];
-    assert.equal(resource.mimeType, "text/html;profile=mcp-app");
-    assert.match(resource.text, /<!doctype html>/i);
-    assert.match(resource.text, /data-openui-component/);
-    assert.doesNotMatch(resource.text, /Open in Patok/);
+    for (const compatibleUri of new Set([uri, "ui://patok/openui-v4.html", "ui://patok/openui-v3.html", "ui://patok/openui-v2.html"])) {
+      const resource = (await client.readResource({ uri: compatibleUri })).contents[0];
+      assert.equal(resource.mimeType, "text/html;profile=mcp-app");
+      assert.match(resource.text, /<!doctype html>/i);
+      assert.match(resource.text, /data-openui-component/);
+      assert.doesNotMatch(resource.text, /Open in Patok/);
+    }
   }
   const home = await client.callTool({ name: "patok_home", arguments: {} });
   assert.ok(!home.isError && home.structuredContent?.receipts);
@@ -55,9 +57,33 @@ try {
       const catalog = await client.callTool({ name: "asset_catalog", arguments: { market } });
       assert.ok(!catalog.isError, JSON.stringify(catalog.content));
       assert.equal(catalog.structuredContent.openUi.kind, market);
-      assert.match(catalog.structuredContent.openUi.program, /^root = DataPanel\(/);
+      assert.match(catalog.structuredContent.openUi.program, /^root = MarketExplorer\(/);
+      assert.ok(catalog.structuredContent.openUi.program.length < 200);
       assert.ok(catalog.structuredContent.count > 0);
+      const explorer = catalog.structuredContent.catalog;
+      assert.equal(explorer.market, market);
+      assert.ok(explorer.assets.length <= explorer.count);
+      if (!explorer.truncated) assert.equal(explorer.assets.length, explorer.count);
+      assert.ok(explorer.assets.length <= 100);
+      assert.equal(explorer.priceKind, market === "stocks" ? "token" : "market");
+      assert.ok(explorer.assets.every((asset) => asset.id && asset.symbol && asset.name));
+      if (market === "stocks") assert.ok(explorer.tokenPriceNote && /token/i.test(explorer.tokenPriceNote));
+      const first = explorer.assets[0];
+      const detail = await client.callTool({ name: "asset_detail", arguments: { market, id: first.id, range: "7d" } });
+      assert.ok(!detail.isError, JSON.stringify(detail.content));
+      assert.equal(detail.structuredContent.openUi.kind, "detail");
+      assert.match(detail.structuredContent.openUi.program, /^root = MarketExplorer\(/);
+      assert.equal(detail.structuredContent.detail.id, first.id);
+      assert.equal(detail.structuredContent.detail.market, market);
+      assert.equal(detail.structuredContent.detail.range, "7d");
+      assert.ok(Array.isArray(detail.structuredContent.detail.points));
+      assert.ok(detail.structuredContent.detail.points.length <= 240);
+      assert.match(detail.content[0].text, /Source:/);
+      console.log("Catalog", { market, count: explorer.count, source: explorer.source, stale: explorer.stale, first: first.id });
+      console.log("Detail", { market, id: first.id, chartAvailable: detail.structuredContent.detail.chartAvailable, points: detail.structuredContent.detail.points.length });
     }
+    const missingDetail = await client.callTool({ name: "asset_detail", arguments: { market: "crypto", id: "not-a-real-patook-asset" } });
+    assert.equal(missingDetail.isError, true);
     const invalid = await client.callTool({ name: "account_snapshot", arguments: { address: "invalid", view: "activity" } });
     assert.equal(invalid.isError, true);
   }

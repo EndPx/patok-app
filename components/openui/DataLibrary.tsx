@@ -2,6 +2,7 @@
 
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { z } from "zod/v4";
+import { MarketExplorer } from "./MarketExplorerLibrary";
 
 function TrendLine({ series }: { series: number[] }) {
   if (series.length < 2) return <span aria-label="Trend unavailable">—</span>;
@@ -60,6 +61,6 @@ const DataPanel = defineComponent({
 });
 
 export const dataOpenUiLibrary = createLibrary({
-  root: "DataPanel",
-  components: [DataPanel, DataRow],
+  root: "MarketExplorer",
+  components: [MarketExplorer, DataPanel, DataRow],
 });

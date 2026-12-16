@@ -13,7 +13,7 @@ const ChangeRange = defineAction({
   params: z.object({ symbol: z.enum(["SOL", "JUP", "USDC"]), range: z.enum(ranges) }),
 });
 
-function PriceChart({ symbol }: { symbol: string }) {
+export function PriceChart({ symbol }: { symbol: string }) {
   const points = useContext(MarketPoints);
   const [active, setActive] = useState<number | null>(null);
   const gradient = useId();

@@ -3,14 +3,20 @@ import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 
-const resourceUri = "ui://patok/openui-v3.html";
+export const patokResourceUris = [
+  "ui://patok/openui-v4.html",
+  "ui://patok/openui-v3.html",
+  "ui://patok/openui-v2.html",
+] as const;
+
+const resourceUri = patokResourceUris[0];
 
 export const patokAppMeta = {
   ui: { resourceUri },
 };
 
 export function registerPatokAppResource(server: McpServer, baseUrl: string) {
-  for (const uri of [resourceUri, "ui://patok/openui-v2.html"]) {
+  for (const uri of patokResourceUris) {
     registerAppResource(
       server, "Patok dashboard and market cards", uri, { mimeType: RESOURCE_MIME_TYPE },
       async () => ({

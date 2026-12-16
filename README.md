@@ -36,6 +36,8 @@ Ask “Show me the SOL price and 7-day chart” to call `market_view`, or use `p
 
 MCP Apps hosts can render Patok's OpenUI Lang dashboard and its market and quote cards in chat. Call `patok_home` to open the dashboard, browse Crypto and Stocks, or enter a public Solana address in Portfolio or Activity. Choose a tile to open its view. After looking up a public Solana address, inspect its SOL, JUP and USDC balances, select an asset to see its allocation or open its chart, and refresh balances or open finalized wallet activity from the same card. The wallet stays available while switching views in that dashboard. Use the chart range buttons to reload market data or Refresh quote to review a new Jupiter revision. All MCP clients still receive text, structured data, and a link to the web app.
 
+Use `asset_catalog` with `market: "crypto"` or `market: "stocks"` to show the interactive market explorer. Search by name or ticker, sort by price, 24-hour change or volume, and select a row to load `asset_detail` in the same panel; Back restores the search and sort state. Stock quotes are tokenized stock token prices, not underlying share prices, and the panel labels its source, update time and cached data. Catalog payloads are bounded to 100 assets and chart payloads to 240 points; unavailable history and provider failures show explicit states instead of invented data.
+
 Reviews live in the current process. A serverless cold start or another deployment instance can make a review URL or refresh unavailable. Create a new review if the server cannot find it. The quote freshness window is 60 seconds.
 
 ## In ChatGPT
@@ -58,6 +60,13 @@ npm run smoke -- http://localhost:3000
 ```
 
 Set `SMOKE_REQUIRE_LIVE=1` to require fresh market price and chart data plus a valid Jupiter quote. The default smoke reports real upstream failures and checks that the app and MCP still respond.
+
+To verify the interactive explorer flow without a ChatGPT login, run the local MCP Apps harness in headless Chrome (or omit `--check` to open its URL):
+
+```sh
+node scripts/build-mcp-app.mjs
+node scripts/market-explorer-harness.mjs --check
+```
 
 Market data by [CoinGecko API](https://www.coingecko.com/en/api). Indicative quote data by [Jupiter Swap V2](https://developers.jup.ag/docs/api-reference/swap/order).
 

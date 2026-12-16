@@ -3,27 +3,40 @@ import { createRoot } from "react-dom/client";
 import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import { Renderer } from "@openuidev/react-lang";
 import { MarketPoints, marketOpenUiLibrary } from "./MarketLibrary";
-import { DashboardContext, homeOpenUiLibrary, type DashboardPanel } from "./HomeLibrary";
+import { DashboardContext, homeOpenUiLibrary, type DashboardPanel, type DashboardSection } from "./HomeLibrary";
 import { dataOpenUiLibrary } from "./DataLibrary";
 import { patokOpenUiLibrary } from "./PatokLibrary";
 import { PortfolioData, formatPortfolioUsd, portfolioOpenUiLibrary, portfolioSchema, type PortfolioSnapshot } from "./PortfolioLibrary";
+import { MarketExplorerContext, type MarketExplorerContextValue, type MarketExplorerDetailStatus } from "./MarketExplorerLibrary";
+import { assetDetailSchema, catalogExplorerSchema, type AssetDetail, type MarketCatalog } from "@/lib/domain/market-explorer";
 
 type MarketPoint = { t: number; p: number };
 type WatchAsset = { symbol: "SOL" | "JUP" | "USDC"; price: number | null; change: number | null; stale: boolean };
 type DashboardView = { program: string; wallet: string | null; receipts: string | null; cryptoCount: number | null; stockCount: number | null };
+type AppViewKind = DashboardPanel | "detail";
 type AppView = {
-  kind: DashboardPanel;
+  kind: AppViewKind;
   program: string;
   points: MarketPoint[];
   assets: WatchAsset[];
   count: number | null;
   portfolio?: PortfolioSnapshot;
+  catalog?: MarketCatalog;
+  detail?: AssetDetail;
   reviewId: string | null;
   expiresAt: number | null;
 };
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function toolErrorText(result: unknown): string | null {
+  const content = record(result).content;
+  if (!Array.isArray(content)) return null;
+  const first = record(content[0]);
+  const text = typeof first.text === "string" ? first.text.trim() : "";
+  return text ? text.slice(0, 240) : null;
 }
 
 function webLink(value: unknown): string | null {
@@ -85,7 +98,25 @@ function viewFromResult(result: unknown): AppView | null {
         reviewId: null, expiresAt: null, portfolio: portfolio.data };
     }
   }
-  if (kind === "crypto" || kind === "stocks" || kind === "portfolio" || kind === "activity") {
+  if (kind === "detail") {
+    const detail = assetDetailSchema.safeParse(data.detail);
+    if (detail.success) {
+      return {
+        kind: "detail", program, points: [], assets: [], count: null,
+        detail: detail.data, reviewId: null, expiresAt: null,
+      };
+    }
+  }
+  if (kind === "crypto" || kind === "stocks") {
+    const parsedCatalog = catalogExplorerSchema.safeParse(data.catalog);
+    const catalog = parsedCatalog.success && parsedCatalog.data.market === kind ? parsedCatalog.data : undefined;
+    return {
+      kind, program, points: [], assets: [], reviewId: null, expiresAt: null,
+      count: amountOrNull(record(data.activity).count ?? data.count),
+      catalog,
+    };
+  }
+  if (kind === "portfolio" || kind === "activity") {
     return {
       kind, program, points: [], assets: [], reviewId: null, expiresAt: null,
       count: amountOrNull(record(data.activity).count ?? data.count),
@@ -116,6 +147,9 @@ function PatokApp() {
   const [walletAddress, setWalletAddress] = useState("");
   const [portfolio, setPortfolio] = useState<AppView | null>(null);
   const [activity, setActivity] = useState<AppView | null>(null);
+  const [explorerDetail, setExplorerDetail] = useState<AssetDetail | null>(null);
+  const [explorerDetailStatus, setExplorerDetailStatus] = useState<MarketExplorerDetailStatus>("idle");
+  const [explorerDetailError, setExplorerDetailError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +160,15 @@ function PatokApp() {
   const minimumInput = useRef<HTMLInputElement>(null);
   const walletInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
+  const detailRequestId = useRef(0);
   const connection = useRef<App | null>(null);
+
+  function clearExplorerDetail() {
+    detailRequestId.current += 1;
+    setExplorerDetail(null);
+    setExplorerDetailStatus("idle");
+    setExplorerDetailError(null);
+  }
 
   useEffect(() => {
     const app = new App({ name: "Patok", version: "0.1.0" });
@@ -154,6 +196,10 @@ function PatokApp() {
       }
       if (next?.kind === "market") setLastMarket(next);
       if (next?.kind === "review") setLastReview(next);
+      if (next?.kind === "crypto" || next?.kind === "stocks" || next?.kind === "detail") clearExplorerDetail();
+      if (next?.kind === "detail" && next.detail) {
+        setSection(next.detail.market === "stocks" ? "stocks" : "crypto");
+      }
       if (next?.portfolio) {
         setWalletAddress(next.portfolio.address);
         setPortfolio(next);
@@ -187,27 +233,67 @@ function PatokApp() {
     }
   }, [view]);
 
-  async function callTool(name: string, args: Record<string, string>, showResult = true) {
+  async function callTool(name: string, args: Record<string, string>, showResult = true): Promise<AppView | null> {
     const app = connection.current;
-    if (!app || active.current) return;
+    if (!app || active.current) return null;
     active.current = true;
     setPending(true);
     setError(null);
     try {
       const result = await app.callServerTool({ name, arguments: args });
       const next = viewFromResult(result);
-      if (result.isError || !next) throw new Error("Patok tool failed");
+      if (result.isError || !next) throw new Error(toolErrorText(result) ?? "Patok tool failed");
       setRenderError(false);
-      if (showResult) setView(next);
-      if (next.kind === "market") setLastMarket(next);
-      if (next.kind === "review") setLastReview(next);
-      if (next.kind === "portfolio") setPortfolio(next);
-      if (next.kind === "activity") setActivity(next);
+      if (showResult) {
+        setView(next);
+        if (next.kind === "market") setLastMarket(next);
+        if (next.kind === "review") setLastReview(next);
+        if (next.kind === "portfolio") setPortfolio(next);
+        if (next.kind === "activity") setActivity(next);
+        if (next.kind === "crypto" || next.kind === "stocks") clearExplorerDetail();
+        if (next.kind === "detail" && next.detail) {
+          setSection(next.detail.market === "stocks" ? "stocks" : "crypto");
+        }
+      }
+      return next;
     } catch {
       setError("Patok could not update the card. Try again.");
+      return null;
     } finally {
       active.current = false;
       setPending(false);
+    }
+  }
+
+  async function loadExplorerDetail(market: "crypto" | "stocks", id: string, range = "7d") {
+    const app = connection.current;
+    if (!app) return;
+    const requestId = detailRequestId.current + 1;
+    detailRequestId.current = requestId;
+    setExplorerDetail(null);
+    setExplorerDetailStatus("loading");
+    setExplorerDetailError(null);
+    setError(null);
+    try {
+      const result = await app.callServerTool({ name: "asset_detail", arguments: { market, id, range } });
+      if (detailRequestId.current !== requestId) return;
+      const next = viewFromResult(result);
+      if (result.isError || !next || next.kind !== "detail" || !next.detail) {
+        throw new Error(toolErrorText(result) ?? "Could not load asset details. Check your connection and try again.");
+      }
+      if (next.detail.market !== market || next.detail.id !== id) {
+        throw new Error("Patok returned a different asset. Try again.");
+      }
+      setExplorerDetail(next.detail);
+      setExplorerDetailStatus("ready");
+    } catch (err) {
+      if (detailRequestId.current !== requestId) return;
+      const message = err instanceof Error ? err.message.trim() : "";
+      const reason = message && !/^(failed to fetch|networkerror|load failed|patok tool failed)/i.test(message)
+        ? message
+        : null;
+      setExplorerDetailError(reason ?? "Could not load asset details. Check your connection and try again.");
+      setExplorerDetailStatus("error");
     }
   }
 
@@ -230,6 +316,15 @@ function PatokApp() {
     event.preventDefault();
     submitQuote();
   }
+
+  const explorerContext: MarketExplorerContextValue = view
+    ? {
+        catalog: view.kind === "detail" ? null : view.catalog ?? null,
+        detail: view.kind === "detail" ? view.detail ?? null : explorerDetail,
+        detailStatus: view.kind === "detail" ? "ready" : explorerDetailStatus,
+        detailError: view.kind === "detail" ? null : explorerDetailError,
+      }
+    : { catalog: null, detail: null, detailStatus: "idle", detailError: null };
 
   const toolPanel = view && (
     <fieldset disabled={pending} className="app-tool-content">
@@ -271,8 +366,20 @@ function PatokApp() {
             }} />
         </PortfolioData.Provider>
       ) : (
-        <Renderer library={dataOpenUiLibrary} response={view.program}
-          onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))} />
+        <MarketExplorerContext.Provider value={explorerContext}>
+          <Renderer library={dataOpenUiLibrary} response={view.program}
+            onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))}
+            onAction={(event) => {
+              if (event.type !== "AssetDetail") return;
+              const params = (event.params ?? {}) as Record<string, unknown>;
+              const { market, id, range } = params;
+              if ((market === "crypto" || market === "stocks") &&
+                  typeof id === "string" && id.length > 0 && id.length <= 100) {
+                const allowed = typeof range === "string" && /^(24h|7d|30d|90d|1y)$/.test(range) ? range : "7d";
+                void loadExplorerDetail(market, id, allowed);
+              }
+            }} />
+        </MarketExplorerContext.Provider>
       )}
     </fieldset>
   );
@@ -339,6 +446,7 @@ function PatokApp() {
     else if (target === "review") setView(lastReview);
     else if (target === "crypto" || target === "stocks") {
       setView(null);
+      clearExplorerDetail();
       void callTool("asset_catalog", { market: target });
     } else {
       const saved = target === "portfolio" ? portfolio : activity;
@@ -379,8 +487,10 @@ function PatokApp() {
     {(error || renderError) && <p role="alert" className="status app-error">{error ?? "Patok could not render this card."}</p>}
   </>;
 
+  const detailBusy = view?.kind !== "detail" && explorerDetailStatus === "loading";
+
   return (
-    <main aria-busy={pending}>
+    <main aria-busy={pending || detailBusy}>
       {dashboard ? (
         <DashboardContext.Provider value={{
           active: section,
@@ -389,10 +499,11 @@ function PatokApp() {
             {section === "review" && quoteForm}
             {(section === "portfolio" || section === "activity") && walletLookup}
             {view?.kind === section && toolPanel}
+            {view?.kind === "detail" && toolPanel}
             {section === "market" && view?.kind !== "market" && !pending &&
               <button className="mcp-button" type="button" onClick={() =>
                 void callTool("market_view", { chartAsset: "SOL", range: "7d" })}>Load Solana prices</button>}
-            {(section === "crypto" || section === "stocks") && view?.kind !== section && !pending &&
+            {(section === "crypto" || section === "stocks") && view?.kind !== section && view?.kind !== "detail" && !pending &&
               <button className="mcp-button" type="button" onClick={() =>
                 void callTool("asset_catalog", { market: section })}>Load market data</button>}
             {controls}
@@ -407,12 +518,12 @@ function PatokApp() {
         }}>
           <Renderer library={homeOpenUiLibrary} response={dashboard.program} onAction={(event) => {
             if (event.type !== "DashboardNavigate" || active.current) return;
-            const target = event.params.section;
+            const target: DashboardSection = event.params.section;
             if (target === "wallet" || target === "receipts") {
               openDashboardLink(dashboard[target]);
               return;
             }
-            openPanel(target);
+            openPanel(target as DashboardPanel);
           }} onError={(errors) => {
             if (errors.some(({ severity }) => severity !== "warning")) setError("Patok could not render the dashboard.");
           }} />
