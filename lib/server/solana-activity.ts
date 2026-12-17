@@ -15,6 +15,8 @@ import { boundedGetOrFetch, type BoundedCacheIssue } from "./bounded-cache";
 
 export const ACTIVITY_TX_LIMIT = 8;
 export const ACTIVITY_CACHE_MAX_KEYS = 128;
+// JSON parsed v1 responses keep the same accountKeys/meta balance layout this parser reads.
+const MAX_SUPPORTED_TRANSACTION_VERSION = 1;
 const ACTIVITY_TTL_MS = 30_000;
 const ACTIVITY_STALE_MS = 10 * 60_000;
 const RPC_URL = "https://api.mainnet-beta.solana.com";
@@ -344,7 +346,7 @@ async function fetchActivityValue(address: string): Promise<SolanaActivityValue>
     try {
       const tx = await rpcCall<unknown>(
         "getTransaction",
-        [info.signature, { commitment: "finalized", encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }],
+        [info.signature, { commitment: "finalized", encoding: "jsonParsed", maxSupportedTransactionVersion: MAX_SUPPORTED_TRANSACTION_VERSION }],
       );
       return parseTransactionDetail(address, tx, info);
     } catch (err) {
@@ -367,7 +369,7 @@ async function fetchActivityValue(address: string): Promise<SolanaActivityValue>
 
 export async function getSolanaActivity(address: string): Promise<SolanaActivityResponse> {
   const now = Date.now();
-  const result = await boundedGetOrFetch<SolanaActivityValue>("activity", `activity:v1:${address}`, {
+  const result = await boundedGetOrFetch<SolanaActivityValue>("activity", `activity:v2:${address}`, {
     ttlMs: ACTIVITY_TTL_MS,
     staleTtlMs: ACTIVITY_STALE_MS,
     maxKeys: ACTIVITY_CACHE_MAX_KEYS,
