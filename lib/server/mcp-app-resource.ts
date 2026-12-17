@@ -4,6 +4,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 
 export const patokResourceUris = [
+  "ui://patok/openui-v5.html",
   "ui://patok/openui-v4.html",
   "ui://patok/openui-v3.html",
   "ui://patok/openui-v2.html",

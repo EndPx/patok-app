@@ -59,6 +59,10 @@ function portfolioProgram(address: string) {
     wallet + ', "activity"), @PortfolioChart("SOL"), @PortfolioChart("JUP"), @PortfolioChart("USDC"))';
 }
 
+function activityProgram(address: string) {
+  return "root = ActivityCard(@RefreshActivity(" + JSON.stringify(address) + "))";
+}
+
 function explorerProgram(market: MarketKind, focus: string | null) {
   return "root = MarketExplorer(" + JSON.stringify(market) + ", " + JSON.stringify(focus ?? "") + ")";
 }
@@ -156,23 +160,27 @@ export function registerDashboardTools(server: McpServer) {
       }
 
       const activity = await getSolanaActivity(address);
-      return panelResult(view, {
-        title: "Recent finalized activity",
-        note: "Solana mainnet" + (activity.stale ? " · Cached activity" : ""),
-        headline: activity.count + (activity.count === 1 ? " transaction" : " transactions"),
-        columns: ["Signature", "Time", "Net change", "Status"],
-        rows: activity.items.map((item) => ({
-          values: [
-            item.signature.slice(0, 6) + "…" + item.signature.slice(-4),
-            item.blockTimeIso ?? "—",
-            item.amountAtomic != null && item.decimals != null
-              ? formatActivityBaseAmount(item.amountAtomic, item.decimals) + " " + (item.assetSymbol ?? "")
-              : "—",
-            item.status === "success" ? "Finalized" : "Failed",
-          ],
-          trend: item.status === "success" ? null : -1,
-        })),
-      }, { activity });
+      const title = "Recent finalized activity";
+      const note = "Solana mainnet" + (activity.stale ? " · Cached activity" : "");
+      const headline = activity.count + (activity.count === 1 ? " transaction" : " transactions");
+      const rows = activity.items.map((item) => [
+        item.signature.slice(0, 6) + "…" + item.signature.slice(-4),
+        item.blockTimeIso ?? "—",
+        item.amountAtomic != null && item.decimals != null
+          ? formatActivityBaseAmount(item.amountAtomic, item.decimals) + " " + (item.assetSymbol ?? "")
+          : "—",
+        item.status === "success" ? "Finalized" : "Failed",
+      ]);
+      return {
+        content: [{
+          type: "text" as const,
+          text: [title, headline, note, ...rows.map((values) => values.join(" · "))].filter(Boolean).join("\n"),
+        }],
+        structuredContent: {
+          activity,
+          openUi: { kind: "activity", program: activityProgram(address) },
+        },
+      };
     } catch {
       return failed("Solana wallet data is unavailable. Check the address or try again shortly.");
     }

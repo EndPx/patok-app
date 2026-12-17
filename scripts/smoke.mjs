@@ -103,6 +103,9 @@ try {
     assert.equal(missingDetail.isError, true);
     const invalid = await client.callTool({ name: "account_snapshot", arguments: { address: "invalid", view: "activity" } });
     assert.equal(invalid.isError, true);
+    const missingReview = await client.callTool({ name: "get_swap_review", arguments: { reviewId: "review-smoke-missing" } });
+    assert.equal(missingReview.isError, true);
+    assert.match(missingReview.content[0].text, /unavailable in this instance|request a new quote/i);
   }
   const unknownAddress = await client.callTool({ name: "wallet_view", arguments: { address: "invalid" } });
   assert.equal(unknownAddress.isError, true);
@@ -123,6 +126,22 @@ try {
       assert.equal(portfolioProgram.split(JSON.stringify(publicAddress)).length, 3);
       assert.equal(portfolio.totalUsd !== null, portfolio.complete);
       console.log("Portfolio", { trackedAssets: portfolio.assets.length, complete: portfolio.complete });
+      const activity = await client.callTool({ name: "account_snapshot", arguments: { address: publicAddress, view: "activity" } });
+      assert.ok(!activity.isError, JSON.stringify(activity.content));
+      const snapshot = activity.structuredContent.activity;
+      assert.equal(snapshot.address, publicAddress);
+      assert.equal(snapshot.cluster, "mainnet-beta");
+      assert.equal(snapshot.commitment, "finalized");
+      assert.equal(snapshot.source, "Solana RPC");
+      assert.equal(snapshot.endpoint, "getSignaturesForAddress + getTransaction");
+      assert.ok(Array.isArray(snapshot.items) && snapshot.items.length <= 32);
+      assert.equal(activity.structuredContent.openUi.kind, "activity");
+      assert.equal(
+        activity.structuredContent.openUi.program,
+        `root = ActivityCard(@RefreshActivity(${JSON.stringify(publicAddress)}))`,
+      );
+      assert.match(activity.content[0].text, /Recent finalized activity/);
+      console.log("Activity", { count: snapshot.count, items: snapshot.items.length, stale: snapshot.stale });
     }
     console.log("Wallet", wallet.structuredContent);
   }
@@ -136,12 +155,33 @@ try {
   if (quote.isError) {
     console.log("Jupiter unavailable", quote.content);
   } else {
-    const { review } = quote.structuredContent;
-    if (requireMcpApp) assert.match(quote.structuredContent.openUi.program, /^root = ProofCard\(/);
+    const { review, openUi } = quote.structuredContent;
+    if (requireMcpApp) {
+      assert.match(openUi.program, /^root = ProofCard\(/);
+      assert.equal(openUi.generator, "patok-openui-template-v2");
+      assert.match(openUi.program, /Decision delta/);
+      assert.match(openUi.program, /@NewReview\(/);
+      assert.match(openUi.program, /Create new review/);
+      assert.equal(openUi.program.split(JSON.stringify(review.latest.expiresAt)).length, 2);
+    }
     assert.match(review.latest.quote.otherAmountThresholdAtomic, /^\d+$/);
     assert.equal(review.policy.minOutAtomic, "5450000");
     console.log("Jupiter", { revision: review.latest.revision, status: review.latest.decision.status,
       minOutAtomic: review.latest.quote.otherAmountThresholdAtomic });
+    const refreshed = await client.callTool({ name: "refresh_swap_quote", arguments: { reviewId: review.id } });
+    assert.ok(!refreshed.isError, JSON.stringify(refreshed.content));
+    assert.equal(refreshed.structuredContent.review.latest.revision, 2);
+    assert.ok(refreshed.structuredContent.review.previous);
+    assert.ok(refreshed.structuredContent.review.comparison);
+    if (requireMcpApp) {
+      const program = refreshed.structuredContent.openUi.program;
+      assert.match(program, /Previous quoted minimum/);
+      assert.match(program, /Revision change/);
+      assert.equal(refreshed.structuredContent.openUi.generator, "patok-openui-template-v2");
+    }
+    console.log("Jupiter refresh", { revision: refreshed.structuredContent.review.latest.revision,
+      revisions: refreshed.structuredContent.review.revisionCount,
+      minDeltaAtomic: refreshed.structuredContent.review.comparison.minDeltaAtomic });
   }
   if (process.env.SMOKE_REQUIRE_LIVE === "1") {
     assert.ok(prices.length > 0 && !market.data.price.stale && market.data.chart.points.length > 0 &&

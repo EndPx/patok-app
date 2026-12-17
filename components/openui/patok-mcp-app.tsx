@@ -5,15 +5,18 @@ import { Renderer } from "@openuidev/react-lang";
 import { MarketPoints, marketOpenUiLibrary } from "./MarketLibrary";
 import { DashboardContext, homeOpenUiLibrary, type DashboardPanel, type DashboardSection } from "./HomeLibrary";
 import { dataOpenUiLibrary } from "./DataLibrary";
-import { patokOpenUiLibrary } from "./PatokLibrary";
+import { ActivityContext, activityOpenUiLibrary } from "./ActivityLibrary";
+import { ReviewUiContext, patokOpenUiLibrary } from "./PatokLibrary";
 import { PortfolioData, formatPortfolioUsd, portfolioOpenUiLibrary, portfolioSchema, type PortfolioSnapshot } from "./PortfolioLibrary";
 import { MarketExplorerContext, type MarketExplorerContextValue, type MarketExplorerDetailStatus } from "./MarketExplorerLibrary";
 import { assetDetailSchema, catalogExplorerSchema, detailRangeSchema, type AssetDetail, type DetailRange, type MarketCatalog } from "@/lib/domain/market-explorer";
+import { activitySnapshotSchema, solanaExplorerTxUrl, type ActivitySnapshot } from "@/lib/domain/activity";
 
 type MarketPoint = { t: number; p: number };
 type WatchAsset = { symbol: "SOL" | "JUP" | "USDC"; price: number | null; change: number | null; stale: boolean };
 type DashboardView = { program: string; wallet: string | null; receipts: string | null; cryptoCount: number | null; stockCount: number | null };
 type AppViewKind = DashboardPanel | "detail";
+type ReviewValues = { amountSol: string; minOutUsdc: string };
 type AppView = {
   kind: AppViewKind;
   program: string;
@@ -23,9 +26,36 @@ type AppView = {
   portfolio?: PortfolioSnapshot;
   catalog?: MarketCatalog;
   detail?: AssetDetail;
+  activity?: ActivitySnapshot;
+  review?: ReviewValues;
   reviewId: string | null;
   expiresAt: number | null;
 };
+
+const REVIEW_AMOUNT_RE = /^(?:0|[1-9][0-9]*)(?:[.][0-9]{1,9})?$/;
+const REVIEW_MIN_RE = /^(?:0|[1-9][0-9]*)(?:[.][0-9]{1,6})?$/;
+
+function isPositiveDecimal(value: string): boolean {
+  return !/^0+(?:\.0+)?$/.test(value);
+}
+
+function reviewValuesFrom(amount: unknown, minimum: unknown): ReviewValues | null {
+  if (typeof amount !== "string" || typeof minimum !== "string") return null;
+  const amountSol = amount.trim();
+  const minOutUsdc = minimum.trim();
+  if (!REVIEW_AMOUNT_RE.test(amountSol) || !REVIEW_MIN_RE.test(minOutUsdc)) return null;
+  if (!isPositiveDecimal(amountSol) || !isPositiveDecimal(minOutUsdc)) return null;
+  return { amountSol, minOutUsdc };
+}
+
+function reviewValuesFromReview(review: unknown): ReviewValues | null {
+  const data = record(review);
+  return reviewValuesFrom(data.amountSol, record(data.policy).minOutUsdc);
+}
+
+function isReviewUnavailableMessage(message: string): boolean {
+  return /unavailable in this instance|request a new quote|review .*not found|review .*unavailable/i.test(message);
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -84,12 +114,19 @@ function viewFromResult(result: unknown): AppView | null {
   }
   if (kind === "review" && typeof data.reviewId === "string") {
     const review = record(data.review);
-    const capturedAt = record(review.latest).capturedAt;
+    const latest = record(review.latest);
+    const capturedAt = latest.capturedAt;
     const windowSeconds = review.freshnessWindowSeconds;
-    const expiresAt = typeof capturedAt === "string" && typeof windowSeconds === "number"
-      ? Date.parse(capturedAt) + windowSeconds * 1000
-      : NaN;
-    return { kind, program, points: [], assets: [], count: null, reviewId: data.reviewId, expiresAt: Number.isFinite(expiresAt) ? expiresAt : null };
+    const expiresAt = typeof latest.expiresAt === "string"
+      ? Date.parse(latest.expiresAt)
+      : typeof capturedAt === "string" && typeof windowSeconds === "number"
+        ? Date.parse(capturedAt) + windowSeconds * 1000
+        : NaN;
+    return {
+      kind, program, points: [], assets: [], count: null,
+      review: reviewValuesFromReview(review) ?? undefined,
+      reviewId: data.reviewId, expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
+    };
   }
   if (kind === "portfolio") {
     const portfolio = portfolioSchema.safeParse(data.portfolio);
@@ -116,7 +153,15 @@ function viewFromResult(result: unknown): AppView | null {
       catalog,
     };
   }
-  if (kind === "portfolio" || kind === "activity") {
+  if (kind === "activity") {
+    const parsedActivity = activitySnapshotSchema.safeParse(data.activity);
+    return {
+      kind, program, points: [], assets: [], reviewId: null, expiresAt: null,
+      count: amountOrNull(parsedActivity.success ? parsedActivity.data.count : record(data.activity).count ?? data.count),
+      activity: parsedActivity.success ? parsedActivity.data : undefined,
+    };
+  }
+  if (kind === "portfolio") {
     return {
       kind, program, points: [], assets: [], reviewId: null, expiresAt: null,
       count: amountOrNull(record(data.activity).count ?? data.count),
@@ -157,6 +202,7 @@ function PatokApp() {
   const [renderError, setRenderError] = useState(false);
   const [pending, setPending] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [reviewUnavailable, setReviewUnavailable] = useState(false);
   const amountInput = useRef<HTMLInputElement>(null);
   const minimumInput = useRef<HTMLInputElement>(null);
   const walletInput = useRef<HTMLInputElement>(null);
@@ -194,11 +240,19 @@ function PatokApp() {
       const next = viewFromResult(result);
       const menu = dashboardFromResult(result);
       if (result.isError || (!next && !menu)) {
-        setError("Patok could not load this card.");
+        const message = toolErrorText(result);
+        if (result.isError && message) {
+          setError(message);
+          setReviewUnavailable(isReviewUnavailableMessage(message));
+        } else {
+          setError("Patok could not load this card.");
+          setReviewUnavailable(false);
+        }
         return;
       }
       setRenderError(false);
       setError(null);
+      setReviewUnavailable(false);
       setView(next);
       if (menu) {
         setDashboard(menu);
@@ -206,7 +260,15 @@ function PatokApp() {
       }
       if (next?.kind === "market") setLastMarket(next);
       if (next?.kind === "review") setLastReview(next);
+      if (next?.kind === "activity") {
+        setActivity(next);
+        if (next.activity) setWalletAddress(next.activity.address);
+        setSection("activity");
+      }
       if (next?.kind === "crypto" || next?.kind === "stocks") clearExplorerDetail();
+      if (next?.kind === "crypto" || next?.kind === "stocks" || next?.kind === "market" || next?.kind === "review" || next?.kind === "portfolio") {
+        setSection(next.kind);
+      }
       if (next?.kind === "detail" && next.detail) {
         prepareStandaloneDetail(next.detail);
         setSection(next.detail.market === "stocks" ? "stocks" : "crypto");
@@ -244,23 +306,37 @@ function PatokApp() {
     }
   }, [view]);
 
+  useEffect(() => {
+    if (view?.kind !== "review" || !view.review) return;
+    if (amountInput.current) amountInput.current.value = view.review.amountSol;
+    if (minimumInput.current) minimumInput.current.value = view.review.minOutUsdc;
+  }, [view]);
+
   async function callTool(name: string, args: Record<string, string>, showResult = true): Promise<AppView | null> {
     const app = connection.current;
     if (!app || active.current) return null;
     active.current = true;
     setPending(true);
     setError(null);
+    let toolFailure: string | null = null;
     try {
       const result = await app.callServerTool({ name, arguments: args });
       const next = viewFromResult(result);
-      if (result.isError || !next) throw new Error(toolErrorText(result) ?? "Patok tool failed");
+      if (result.isError || !next) {
+        toolFailure = toolErrorText(result) ?? "Patok tool failed";
+        throw new Error(toolFailure);
+      }
       setRenderError(false);
+      setReviewUnavailable(false);
       if (showResult) {
         setView(next);
         if (next.kind === "market") setLastMarket(next);
         if (next.kind === "review") setLastReview(next);
         if (next.kind === "portfolio") setPortfolio(next);
-        if (next.kind === "activity") setActivity(next);
+        if (next.kind === "activity") {
+          setActivity(next);
+          if (next.activity) setWalletAddress(next.activity.address);
+        }
         if (next.kind === "crypto" || next.kind === "stocks") clearExplorerDetail();
         if (next.kind === "detail" && next.detail) {
           prepareStandaloneDetail(next.detail);
@@ -268,8 +344,11 @@ function PatokApp() {
         }
       }
       return next;
-    } catch {
-      setError("Patok could not update the card. Try again.");
+    } catch (err) {
+      const raw = err instanceof Error ? err.message.trim() : "";
+      const failure = toolFailure && raw === toolFailure ? toolFailure : null;
+      setError(failure ?? "Patok could not update the card. Try again.");
+      if (failure && isReviewUnavailableMessage(failure)) setReviewUnavailable(true);
       return null;
     } finally {
       active.current = false;
@@ -323,11 +402,33 @@ function PatokApp() {
     }).catch(() => setError("Could not open Patok in this chat."));
   }
 
+  function openExplorerLink(url: string) {
+    void connection.current?.openLink({ url }).then((result) => {
+      if (result.isError) setError("Could not open Solana Explorer in this chat.");
+    }).catch(() => setError("Could not open Solana Explorer in this chat."));
+  }
+
   function submitQuote() {
     const amount = amountInput.current;
     const minimum = minimumInput.current;
     if (!amount?.reportValidity() || !minimum?.reportValidity()) return;
-    void callTool("prepare_swap", { amountSol: amount.value, minOutUsdc: minimum.value });
+    const values = reviewValuesFrom(amount.value, minimum.value);
+    if (!values) {
+      setError("Enter a positive SOL amount and minimum USDC.");
+      return;
+    }
+    void callTool("prepare_swap", { amountSol: values.amountSol, minOutUsdc: values.minOutUsdc });
+  }
+
+  function createNewReview(fallback?: ReviewValues | null) {
+    const amountText = amountInput.current?.value ?? "";
+    const minText = minimumInput.current?.value ?? "";
+    const values = fallback ?? (view?.kind === "review" ? view.review ?? null : null) ?? reviewValuesFrom(amountText, minText);
+    if (!values) {
+      setError("Enter a SOL amount and minimum USDC to create a new review.");
+      return;
+    }
+    void callTool("prepare_swap", { amountSol: values.amountSol, minOutUsdc: values.minOutUsdc });
   }
 
   function submitQuoteOnEnter(event: KeyboardEvent<HTMLInputElement>) {
@@ -359,13 +460,38 @@ function PatokApp() {
             }} />
         </MarketPoints.Provider>
       ) : view.kind === "review" ? (
-        <Renderer library={patokOpenUiLibrary} response={view.program}
-          onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))}
-          onAction={(event) => {
-            if (event.type === "RefreshQuote" && event.params.reviewId === view.reviewId) {
-              void callTool("refresh_swap_quote", { reviewId: event.params.reviewId });
-            }
-          }} />
+        <ReviewUiContext.Provider value={{ allowNewReview: !reviewUnavailable }}>
+          <Renderer library={patokOpenUiLibrary} response={view.program}
+            onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))}
+            onAction={(event) => {
+              if (event.type === "RefreshQuote" && event.params.reviewId === view.reviewId) {
+                void callTool("refresh_swap_quote", { reviewId: event.params.reviewId });
+              } else if (event.type === "NewReview") {
+                const params = record(event.params);
+                const retained = reviewValuesFrom(params.amountSol, params.minOutUsdc);
+                createNewReview(retained);
+              }
+            }} />
+        </ReviewUiContext.Provider>
+      ) : view.kind === "activity" && /^root\s*=\s*ActivityCard\b/.test(view.program) ? (
+        <ActivityContext.Provider value={{ snapshot: view.activity ?? null, refreshing: pending }}>
+          <Renderer library={activityOpenUiLibrary} response={view.program}
+            onError={(errors) => setRenderError(errors.some(({ severity }) => severity !== "warning"))}
+            onAction={(event) => {
+              if (event.type === "RefreshActivity") {
+                const address = event.params.address;
+                if (address && (address === view.activity?.address || address === walletAddress)) {
+                  void callTool("account_snapshot", { address, view: "activity" });
+                }
+              } else if (event.type === "OpenActivityLink") {
+                const url = typeof event.params.url === "string" ? event.params.url : "";
+                const snapshot = view.activity;
+                const valid = Boolean(snapshot && snapshot.items.some((item) =>
+                  solanaExplorerTxUrl(item.signature, snapshot.cluster) === url));
+                if (valid) openExplorerLink(url);
+              }
+            }} />
+        </ActivityContext.Provider>
       ) : view.portfolio ? (
         <PortfolioData.Provider value={view.portfolio}>
           <Renderer key={view.portfolio.address} library={portfolioOpenUiLibrary} response={view.program}
@@ -462,6 +588,7 @@ function PatokApp() {
     if (active.current) return;
     setError(null);
     setRenderError(false);
+    setReviewUnavailable(false);
     setSection(target);
     if (target === "market") setView(lastMarket);
     else if (target === "review") setView(lastReview);
@@ -502,10 +629,43 @@ function PatokApp() {
     </div>
   );
 
+  const retainedReview = view?.kind === "review" ? view.review ?? null : null;
+  const cardHasNewReview = Boolean(view?.kind === "review" && view.program.includes("@NewReview("));
+  const showReviewRecovery = Boolean(
+    view?.kind === "review" && (reviewUnavailable || (expired && !cardHasNewReview)),
+  );
   const controls = <>
     {view?.kind === "review" && expired && <p role="status" className="status">Quote expired. Refresh it to check your minimum.</p>}
-    {pending && <p role="status" className="status">Updating…</p>}
+    {pending && (
+      <p role="status" className="status">
+        {view?.kind === "review"
+          ? "Refreshing quote. The previous card remains visible."
+          : view?.kind === "activity"
+            ? "Refreshing activity. The previous results remain visible."
+            : "Updating…"}
+      </p>
+    )}
     {(error || renderError) && <p role="alert" className="status app-error">{error ?? "Patok could not render this card."}</p>}
+    {showReviewRecovery && (
+      <div className="review-recovery" role="group" aria-label="Review recovery">
+        <p>
+          {reviewUnavailable
+            ? "This review ID is unavailable on this server."
+            : "The quote has expired."}{" "}
+          {retainedReview
+            ? `Create a new review with ${retainedReview.amountSol} SOL and a ${retainedReview.minOutUsdc} USDC minimum.`
+            : "Enter a SOL amount and minimum USDC to create a new review."}
+        </p>
+        <button
+          type="button"
+          className="mcp-button"
+          disabled={pending || (!retainedReview && !dashboard)}
+          onClick={() => createNewReview(retainedReview)}
+        >
+          Create new review
+        </button>
+      </div>
+    )}
   </>;
 
   const detailBusy = explorerDetailStatus === "loading";

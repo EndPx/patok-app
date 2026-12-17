@@ -717,7 +717,19 @@ async function runHeadless(chrome, url) {
   } finally {
     killChrome(child);
     await delay(300);
-    rmSync(profile, { recursive: true, force: true });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        rmSync(profile, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        const code = error && typeof error === "object" ? error.code : null;
+        if ((code !== "EPERM" && code !== "EBUSY") || attempt === 4) {
+          if (code !== "EPERM" && code !== "EBUSY") throw error;
+          break;
+        }
+        await delay(250);
+      }
+    }
   }
 }
 

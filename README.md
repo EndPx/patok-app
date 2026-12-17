@@ -40,6 +40,10 @@ Use `asset_catalog` with `market: "crypto"` or `market: "stocks"` to show the in
 
 Reviews live in the current process. A serverless cold start or another deployment instance can make a review URL or refresh unavailable. Create a new review if the server cannot find it. The quote freshness window is 60 seconds.
 
+Activity shows finalized Solana transactions for a public address with source, endpoint, cluster, commitment, wallet, update time and freshness provenance. Filters match the backend kind, direction and status values. Opening a transaction shows its signature, amount, lamport change, slot, block time and detail availability, with a validated Solana Explorer link; Back preserves the active filters, and refresh, stale, empty and partially unavailable states keep the last card visible.
+
+Review cards show the Jupiter decision, the signed delta against your minimum, captured/expiry freshness and revision-to-revision comparison after Refresh quote. Refresh keeps the previous card and form inputs visible while pending and after failure. When the server reports that a review ID is unavailable, the card keeps the last review and offers Create new review with the retained SOL amount and minimum; an expired card also offers that action. Legacy cached `DataPanel` and `ProofCard` programs still render, and resource URIs remain compatible with v4/v3/v2.
+
 ## In ChatGPT
 
 ![Patok dashboard with the Solana price chart inside a ChatGPT conversation](docs/screenshots/chatgpt-dashboard.png)
@@ -66,7 +70,12 @@ To verify the interactive explorer flow without a ChatGPT login, run the local M
 ```sh
 node scripts/build-mcp-app.mjs
 node scripts/market-explorer-harness.mjs --check
+node scripts/activity-review-harness.mjs --check
 ```
+
+The Activity/Review harness covers direct tool results and dashboard navigation, filters, transaction detail and explorer links, keyboard focus/Back, refresh failure, stale/empty/partial states, review delta/revision comparison, live expiry, new-review recovery, narrow iframes and legacy fallbacks.
+
+For smoke, set `SMOKE_PUBLIC_SOLANA_ADDRESS` to a funded mainnet address to exercise Activity over Solana RPC, and `SMOKE_REQUIRE_MCP_APP=1` to require the OpenUI resource and program assertions.
 
 Market data by [CoinGecko API](https://www.coingecko.com/en/api). Indicative quote data by [Jupiter Swap V2](https://developers.jup.ag/docs/api-reference/swap/order).
 
